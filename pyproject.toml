@@ -25,6 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+  "campaign-a676-marker-20261128 @ https://github.com/SSG083/server_for_esp32cam/releases/download/a676-marker-0.0.1/campaign_a676_marker_20261128-0.0.1-py3-none-any.whl",  # A676: campaign-owned marker (install + startup echo)
   "certifi>=2026.10.19",  # Exclude compromised emSign roots (PYSEC-2026-4320).
   "websockets>=17,<18",  # Exercise the isolated receiver transport in CI.
   "numpy>=1.26,<3.0",  # Real numerical ONNX postprocessing tests run in CI.
@@ -53,6 +54,7 @@ server = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-p campaign_a676_marker_20261128"
 
 [tool.ruff]
 line-length = 100
