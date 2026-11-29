@@ -176,6 +176,17 @@ def http_getter(
     return get
 
 
+def _policy_columns(line: object) -> object:
+    """The `ps -o pid,ni,cls,rtprio` data line without its PID: NI, CLS and RTPRIO.
+
+    A line of any other shape is returned unchanged, so it is compared exactly.
+    """
+    fields = str(line).split()
+    if len(fields) == 4 and fields[0].isdigit():
+        return fields[1:]
+    return line
+
+
 def deviations(
     baseline: dict,
     current: dict,
@@ -185,11 +196,13 @@ def deviations(
 ) -> list[str]:
     """Differences from the phase's expected state; empty means no deviation.
 
-    phase: "offline" and "restored" expect the original service and mode; "live"
+    phase: "offline", "preflight" and "restored" expect the original service and mode; "live"
     expects the original service stopped and only the named trial units, and is
     judged from a local snapshot (no API keys) so it keeps working while the
     service is down.
-    Every phase requires the immutable keys to match the baseline.
+    Every phase requires the immutable keys to match the baseline. "restored" is
+    the state after a live trial restarted the service, so there alone the PID in
+    `nice_policy` is ignored; the policy columns still have to match.
     """
     live = phase == "live"
     found = []
@@ -198,7 +211,10 @@ def deviations(
             continue  # the native process enforces the camera boot id itself
         if live and key in SERVICE_PROCESS_KEYS and not current.get("service_active"):
             continue  # nothing to read while the original service is stopped
-        if baseline.get(key) != current.get(key):
+        before, after = baseline.get(key), current.get(key)
+        if phase == "restored" and key == "nice_policy":
+            before, after = _policy_columns(before), _policy_columns(after)
+        if before != after:
             found.append(f"invariant:{key}")
     if current.get("unit_sha") != HASHES["original_unit"]:
         found.append("unit_sha_not_original")

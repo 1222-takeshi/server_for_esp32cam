@@ -522,3 +522,56 @@ def test_final_check_records_a_no_recheck_result_too(tmp_path):
     collector = environment.Collector(run=FakeRun(), get_json=get_json(), unit_path=UNIT)
     final = post_runner.final_check(out, collector, base)
     assert final["mode_recheck"]["rechecked"] is False and final["mode_recheck"]["reads"]
+
+
+def with_policy(line):
+    return {**collect(), "nice_policy": line}
+
+
+BASE_POLICY = "   1234   0  TS      -"
+
+
+def test_restored_phase_ignores_only_the_server_pid_in_nice_policy():
+    base = with_policy(BASE_POLICY)
+    for line in ("   5678   0  TS      -", "1234567   0  TS      -", BASE_POLICY):
+        assert environment.deviations(base, with_policy(line), "restored") == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "   5678 -10  TS      -",  # NI
+        "   5678   0  FF      -",  # CLS
+        "   5678   0  TS     10",  # RTPRIO
+        "   1234  -5  TS      -",  # NI with the same PID
+        "   5678   0  TS",  # a column is missing
+        "   5678   0  TS      -  x",  # an extra column
+        "      -   0  TS      -",  # no PID
+        "",
+    ],
+)
+def test_restored_phase_still_compares_the_policy_columns_exactly(line):
+    found = environment.deviations(with_policy(BASE_POLICY), with_policy(line), "restored")
+    assert found == ["invariant:nice_policy"]
+
+
+@pytest.mark.parametrize("phase", ["preflight", "offline", "live"])
+def test_other_phases_still_report_a_pid_only_difference(phase):
+    base = with_policy(BASE_POLICY)
+    now = with_policy("   5678   0  TS      -")
+    assert "invariant:nice_policy" in environment.deviations(base, now, phase)
+
+
+@pytest.mark.parametrize("step", ["run_post", "final_check"])
+def test_offline_follow_up_still_reports_a_pid_only_difference(tmp_path, step):
+    collector = environment.Collector(run=FakeRun(), get_json=get_json(), unit_path=UNIT)
+    baseline = {**collector.snapshot(), "nice_policy": "41 0 TS -"}
+    if step == "run_post":
+        result = post_runner.run_post(
+            tmp_path, collector, baseline, offline_unit="o.service", post_unit="p.service"
+        )
+        assert result["reasons"] == ["invariant:nice_policy"]
+    else:
+        assert "invariant:nice_policy" in post_runner.final_check(tmp_path, collector, baseline)[
+            "notes"
+        ]

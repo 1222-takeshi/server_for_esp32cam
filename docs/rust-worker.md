@@ -511,6 +511,9 @@ liveのspin設定は、試験configの `spin_on_run`（文字列 `"0"` または
 どちらの場合も `ESP32CAM_RUST_TRIAL_SPIN_ON_RUN` を明示するため、オンライン中止判定は有効です。
 `live ... execute` は `launch_env` の値がconfigの選択と一致しないと起動しません。
 
+live試験は元のサービスを停止して再起動するため、復旧後の判定（phase `restored`）だけは `nice_policy` のPIDを比較せず、
+NI・CLS・RTPRIOを完全一致で比較します。preflightとoffline（後処理を含む）はPIDも含めて比較します。
+
 ### 開始の関門
 
 `offline-run`（S・M）と `live ... execute` は、開始前に `start_gate` を通ります。`preflight`（元unit・Eco・ACK・hold・ready、

@@ -37,7 +37,7 @@ def run_post(
         if offline_unit in snapshot["units_active"]:
             result["reasons"].append("offline_unit_active")
         found, result["mode_recheck"] = environment.deviations_with_recheck(
-            baseline, snapshot, "restored", collector.snapshot, allowed_units=(post_unit,)
+            baseline, snapshot, "offline", collector.snapshot, allowed_units=(post_unit,)
         )
         result["reasons"] += found
         result["pass"] = not result["reasons"]
@@ -93,7 +93,7 @@ def final_check(
         notes.append("post-result.json did not pass")
     try:
         deviation, recheck = environment.deviations_with_recheck(
-            baseline, collector.snapshot(), "restored", collector.snapshot
+            baseline, collector.snapshot(), "offline", collector.snapshot
         )
     except Exception as error:  # noqa: BLE001
         deviation = [f"final_error:{type(error).__name__}"]
