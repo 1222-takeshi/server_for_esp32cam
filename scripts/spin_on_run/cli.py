@@ -77,7 +77,18 @@ def _block_mode_enabled(config_path: str) -> bool:
         return False
 
 
+def _dry_run_spin(config_path: str) -> str:
+    """The live dry run follows the config; without a config file it shows the default."""
+    try:
+        cfg = _config(config_path)
+    except FileNotFoundError:
+        print(f"no config at {config_path}: default spin setting", file=sys.stderr)
+        cfg = {}
+    return units.spin_setting(cfg)
+
+
 def cmd_units(args: argparse.Namespace) -> int:
+    spin = _dry_run_spin(args.config) if args.kind == "live" else None
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=False)
     date = args.date
@@ -89,6 +100,7 @@ def cmd_units(args: argparse.Namespace) -> int:
             seconds=args.seconds,
             credentials={"ESP32CAM_DEVICE_API_KEYS": "placeholder"},
             run_dir=args.run_dir,
+            spin_on_run=spin,
         )
         run = units.live_systemd_run(trial, args.seconds, args.root, args.config, args.run_dir)
         request = units.launch_request(env, units.native_argv("frame-live", "m", "r"), run)
@@ -270,7 +282,7 @@ def _execute(cfg: dict, run_dir: Path, baseline: dict, ops: system_ops.SystemOps
         return subprocess.Popen(argv, env=env, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr)
 
     env = json.loads(Path(cfg["launch_env"]).read_text())
-    units.validate_live_env(env)
+    units.validate_live_env(env, units.spin_setting(cfg))
     units.check_frame_log(env, str(run_dir))
     summary = live_guardian.execute(
         run_dir=run_dir,

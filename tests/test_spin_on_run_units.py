@@ -136,3 +136,42 @@ def test_launch_request_never_contains_credential_values():
     other = units.launch_request(env(ESP32CAM_RUST_TRIAL_SECONDS="3600"), ["a"], ["x"])
     assert other["request_sha256"] != request["request_sha256"]
     assert units.native_argv("b", "m", "r")[-2:] == ["0.0.0.0:8766", "esp32cam-01"]
+
+
+def test_unset_spin_config_keeps_the_generated_environment_byte_identical():
+    expected = (
+        '{"PATH": "/usr/bin:/bin", "ESP32CAM_RUST_TRIAL_NONCE": "0123456789abcdef", '
+        '"ESP32CAM_RUST_TRIAL_EXPECTED_BOOT": "18174604300954271633", '
+        '"ESP32CAM_RUST_TRIAL_SECONDS": "600", '
+        '"ESP32CAM_RUST_TRIAL_ADAPTIVE_RESERVE": "1", '
+        '"ESP32CAM_RUST_TRIAL_AUTO_RECOVERY": "1", '
+        '"ESP32CAM_RUST_TRIAL_SPIN_ON_RUN": "1", '
+        '"ESP32CAM_DEVICE_API_KEYS": "{\\"esp32cam-01\\":\\"secret-value\\"}"}'
+    )
+    assert units.spin_setting({}) == "1"
+    assert json.dumps(env()) == expected
+
+
+def test_spin_zero_is_carried_explicitly_and_accepted_only_when_selected():
+    selected = units.spin_setting({"spin_on_run": "0"})
+    off = units.live_env(
+        nonce="0123456789abcdef",
+        camera_boot=1,
+        seconds=600,
+        credentials=CREDS,
+        spin_on_run=selected,
+    )
+    assert off["ESP32CAM_RUST_TRIAL_SPIN_ON_RUN"] == "0"
+    units.validate_live_env(off, selected)
+    for wrong_env, wrong_selection in ((off, "1"), (env(), "0")):
+        with pytest.raises(ValueError):
+            units.validate_live_env(wrong_env, wrong_selection)
+    del off["ESP32CAM_RUST_TRIAL_SPIN_ON_RUN"]
+    with pytest.raises(ValueError):
+        units.validate_live_env(off, "0")
+
+
+@pytest.mark.parametrize("bad", [0, 1, False, "", "2", None])
+def test_spin_config_accepts_only_the_two_strings(bad):
+    with pytest.raises(ValueError):
+        units.spin_setting({"spin_on_run": bad})

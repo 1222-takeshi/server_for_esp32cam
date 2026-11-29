@@ -85,7 +85,7 @@ def test_the_dry_run_launch_request_names_the_frame_log(tmp_path):
 
 
 def test_the_cli_refuses_a_launch_environment_with_another_frame_log(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli.units, "validate_live_env", lambda env: None)
+    monkeypatch.setattr(cli.units, "validate_live_env", lambda env, spin: None)
     env_file = tmp_path / "env.json"
     env_file.write_text(json.dumps({KEY: "/elsewhere/frames.jsonl"}))
     cfg = {"launch_env": str(env_file), "seconds": 600, "trial_unit": TRIAL}

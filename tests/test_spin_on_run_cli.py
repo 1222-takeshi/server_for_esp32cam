@@ -249,3 +249,34 @@ def test_the_offline_monitor_rechecks_a_pending_mode(tmp_path, monkeypatch):
     assert reads["left"] == 0
     saved = json.loads((tmp_path / "out" / "mode-recheck.offline.1.json").read_text())
     assert saved["rechecked"] is True and saved["rereads"] == 2
+
+
+def test_live_dry_run_follows_the_spin_setting_of_the_config(tmp_path):
+    def generate(name, config):
+        out = tmp_path / name
+        args = ["units", "--kind", "live", "--date", "20261105", "--out", str(out)]
+        args += ["--config", str(config), "--root", "/r", "--run-dir", "/r/run"]
+        assert cli.main(args) == 0
+        return {p.name: p.read_bytes() for p in out.iterdir()}
+
+    config = tmp_path / "config.json"
+    absent = generate("absent", config)
+    config.write_text("{}")
+    unset = generate("unset", config)
+    config.write_text('{"spin_on_run": "1"}')
+    one = generate("one", config)
+    config.write_text('{"spin_on_run": "0"}')
+    zero = generate("zero", config)
+    assert absent == unset == one
+
+    record = "launch-request.dry-run.json"
+    key = "ESP32CAM_RUST_TRIAL_SPIN_ON_RUN"
+    assert json.loads(unset[record])["env"][key] == "1"
+    assert json.loads(zero[record])["env"][key] == "0"
+    recover = "esp32cam-spin-on-run-v1-live-recover.service"
+    assert zero[recover] == unset[recover]
+
+    config.write_text('{"spin_on_run": 0}')
+    with pytest.raises(ValueError):
+        generate("invalid", config)
+    assert not (tmp_path / "invalid").exists()

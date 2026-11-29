@@ -28,6 +28,12 @@ LIVE_ENV_KEYS = {
     "ESP32CAM_RUST_TRIAL_SPIN_ON_RUN",
     "ESP32CAM_RUST_TRIAL_FRAME_LOG",
 }
+# The live trial config picks the spin setting; the variable is always set, because
+# the native binary enables its online abort checks only for an explicit value.
+SPIN_ENV_KEY = "ESP32CAM_RUST_TRIAL_SPIN_ON_RUN"
+SPIN_CONFIG_KEY = "spin_on_run"
+SPIN_VALUES = ("0", "1")
+SPIN_DEFAULT = "1"
 # v2 spec D7: R3 writes every frame record once, at the end, to this file of the stage dir.
 FRAME_LOG_KEY = "ESP32CAM_RUST_TRIAL_FRAME_LOG"
 FRAME_LOG_NAME = "frames.jsonl"
@@ -42,6 +48,17 @@ def trial_unit(seconds: int, date: str) -> str:
     if seconds not in RUNTIME_MAX:
         raise ValueError("trial length must be 600 or 3600 seconds")
     return f"{LIVE_PREFIX}-{seconds}-{date}"
+
+
+def _check_spin(value: object) -> str:
+    if value not in SPIN_VALUES:
+        raise ValueError('spin_on_run must be the string "0" or "1"')
+    return value
+
+
+def spin_setting(cfg: dict) -> str:
+    """The spin value of a live trial config; run-only spinning when the key is unset."""
+    return _check_spin(cfg.get(SPIN_CONFIG_KEY, SPIN_DEFAULT))
 
 
 def frame_log_path(run_dir: str) -> str:
@@ -59,6 +76,7 @@ def live_env(
     seconds: int,
     credentials: dict[str, str],
     run_dir: str | None = None,
+    spin_on_run: str = SPIN_DEFAULT,
 ) -> dict[str, str]:
     """The closed environment set. Hold injection is never part of it.
 
@@ -82,19 +100,19 @@ def live_env(
         "ESP32CAM_RUST_TRIAL_SECONDS": str(seconds),
         "ESP32CAM_RUST_TRIAL_ADAPTIVE_RESERVE": "1",
         "ESP32CAM_RUST_TRIAL_AUTO_RECOVERY": "1",
-        "ESP32CAM_RUST_TRIAL_SPIN_ON_RUN": "1",
+        SPIN_ENV_KEY: _check_spin(spin_on_run),
     }
     if run_dir is not None:
         env[FRAME_LOG_KEY] = frame_log_path(run_dir)
     return {**env, **credentials}
 
 
-def validate_live_env(env: dict[str, str]) -> None:
+def validate_live_env(env: dict[str, str], spin_on_run: str = SPIN_DEFAULT) -> None:
     extra = set(env) - LIVE_ENV_KEYS - CREDENTIAL_KEYS
     if extra or "ESP32CAM_RUST_TRIAL_INJECT_HOLD" in env:
         raise ValueError(f"environment outside the frozen set: {sorted(extra)}")
-    if env.get("ESP32CAM_RUST_TRIAL_SPIN_ON_RUN") != "1":
-        raise ValueError("the live trial must select run-only spinning")
+    if env.get(SPIN_ENV_KEY) != _check_spin(spin_on_run):
+        raise ValueError(f'{SPIN_ENV_KEY} must be "{spin_on_run}" as the trial config selects')
     if FRAME_LOG_KEY in env:
         path = env[FRAME_LOG_KEY]
         if (

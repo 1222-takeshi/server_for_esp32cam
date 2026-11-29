@@ -507,6 +507,10 @@ v2 spec D7。公開間隔が伸びた区間の原因（到着側・推論側・�
 これらは生成とドライランができるファイルで、Piへの配布・実行は別の工程です。`python -m scripts.spin_on_run.cli units`
 でunit文字列と起動要求のドライランを新規ディレクトリに出力できます。
 
+liveのspin設定は、試験configの `spin_on_run`（文字列 `"0"` または `"1"`、未指定は `"1"`）で選びます。
+どちらの場合も `ESP32CAM_RUST_TRIAL_SPIN_ON_RUN` を明示するため、オンライン中止判定は有効です。
+`live ... execute` は `launch_env` の値がconfigの選択と一致しないと起動しません。
+
 ### 開始の関門
 
 `offline-run`（S・M）と `live ... execute` は、開始前に `start_gate` を通ります。`preflight`（元unit・Eco・ACK・hold・ready、
