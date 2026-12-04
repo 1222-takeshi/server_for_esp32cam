@@ -82,6 +82,7 @@ meta の形式を定めるものである。カメラ基盤の段階0（形式�
 |---|---|
 | `esp32cam_snapshot` | ESP32-CAM スナップショット（既存 `POST /upload`） |
 | `esp32cam_high_rate` | ESP32-CAM 高レート（既存 WebSocket 受信器） |
+| `esp32cam_websocket` | ESP32-CAM WebSocket バイナリ（既存 `/ws/cameras/<camera_id>/upload`。段階1 S1-3 で追加） |
 | `raspberry_pi` | Raspberry Pi 側エージェントからの取り込み |
 | `jetson` | Jetson 側からの取り込み |
 | `file_import` | ファイル取り込み（スマートフォン撮影・既存データセット等の画像列の登録） |

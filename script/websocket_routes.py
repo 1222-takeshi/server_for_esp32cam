@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import atexit
 import json
+import os
 import time
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from flask import Flask, current_app, request
 from flask_sock import Sock
@@ -24,6 +26,29 @@ def _keep_connection_open(websocket: WebSocketLike) -> None:
         continue
 
 
+def _annotate_websocket_sidecar(stored) -> None:
+    """保存したフレームのサイドカーへ、この経路の出所と推定の印を残す。
+
+    この経路は撮影時刻情報を運ばず、保存値の captured_at は到着時刻
+    （保存時のホスト時刻）である。受け口契約（docs/design/
+    ingest_contract.md §3.2・§4）に従い、その値がデバイス申告の撮影
+    時刻ではなく到着時刻ベースの推定であることを、蓄積時点で区別
+    できるようにする。運転モード保存が operating_frame を保存後の
+    サイドカー追記で残す形と同じであり、captured_at の値そのものは
+    変えない。
+    """
+    storage = current_app.extensions["storage"]
+    sidecar = (storage.upload_dir / stored.relative_path).with_suffix(".jpg.json")
+    payload = json.loads(sidecar.read_text())
+    payload["websocket_frame"] = {"capture_time_estimated": True}
+    temporary = sidecar.with_name(f".{sidecar.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(payload))
+        os.replace(temporary, sidecar)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def handle_binary_snapshot_upload(
     data: bytes,
     *,
@@ -41,6 +66,13 @@ def handle_binary_snapshot_upload(
         device_id=camera_id,
         captured_at=captured_at,
     )
+    try:
+        _annotate_websocket_sidecar(stored)
+    except Exception:
+        current_app.extensions["storage"].delete_image_by_relative_path(
+            stored.relative_path
+        )
+        return {"type": "snapshot.error", "message": "Failed to store snapshot metadata"}
     snapshot = current_app.extensions["metadata_store"].record_snapshot(stored)
     current_app.extensions["inference_service"].enqueue_snapshot(snapshot.id)
     current_app.extensions["snapshot_event_publisher"].publish_snapshot_created(

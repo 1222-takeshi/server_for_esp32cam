@@ -57,6 +57,11 @@ def _add_snapshot(conn, uploads, name, *, camera_id='esp32cam-01',
                                        'model_sha256': 'x' * 64}}
         (uploads / (relative_path + '.json')).write_text(
             json.dumps(payload), encoding='utf-8')
+    elif sidecar == 'websocket':
+        payload = {'device_id': camera_id, 'captured_at': captured_at,
+                   'websocket_frame': {'capture_time_estimated': True}}
+        (uploads / (relative_path + '.json')).write_text(
+            json.dumps(payload), encoding='utf-8')
     elif sidecar == 'missing':
         pass
     conn.execute(
@@ -163,6 +168,32 @@ def test_operating_frames_form_high_rate_session(storage, tmp_path: Path) -> Non
                                   'capture_time_estimated': True, 'sync': None}
     assert operating['frames']['count_stored'] == 1
     assert camera_session.validate_session_meta(operating) == []
+
+
+def test_websocket_frames_form_websocket_session(storage, tmp_path: Path) -> None:
+    conn, db_path, uploads = storage
+    _add_snapshot(conn, uploads, 'a.jpg', sidecar='websocket',
+                  captured_at='2026-12-04T01:00:05+00:00',
+                  stored_at='2026-12-04T01:00:05+00:00')
+    _add_snapshot(conn, uploads, 'b.jpg',
+                  captured_at='2026-12-04T01:00:30+00:00',
+                  stored_at='2026-12-04T01:00:35+00:00')
+    conn.commit()
+    out = tmp_path / 'out'
+    summary = camera_session_backfill.generate(db_path, uploads, out)
+    # 経路が違えばセッションは分かれる。
+    assert len(summary['sessions_written']) == 2
+    websocket = _read_meta(out, '20261204T010005Z_esp32cam-01')
+    assert websocket['adapter'] == 'esp32cam_websocket'
+    # WebSocket 経路の保存値は到着時刻であり、撮影時刻は不明（C-3 §4）。
+    assert websocket['clock'] == {'clock_source': 'host', 'time_class': 'estimated',
+                                  'capture_time_estimated': True, 'sync': None}
+    assert websocket['frames']['count_stored'] == 1
+    assert websocket['frames']['first_captured_at'] is None
+    assert websocket['frames']['last_captured_at'] is None
+    # 開始時刻は撮影時刻が得られないため最初の到着時刻から取る。
+    assert websocket['started_at'] == '2026-12-04T01:00:05Z'
+    assert camera_session.validate_session_meta(websocket) == []
 
 
 def test_inputs_are_not_modified(storage, tmp_path: Path) -> None:

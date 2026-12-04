@@ -20,6 +20,7 @@ FORMAT_VERSION = 1
 ADAPTERS = (
     'esp32cam_snapshot',
     'esp32cam_high_rate',
+    'esp32cam_websocket',
     'raspberry_pi',
     'jetson',
     'file_import',
