@@ -24,19 +24,29 @@ from pathlib import Path
 from urllib.parse import quote
 
 from script import camera_profile, camera_session
-from script.camera_time import UnifiedCaptureTime, map_operating_time, map_snapshot_time
+from script.camera_time import (
+    UnifiedCaptureTime,
+    map_operating_time,
+    map_snapshot_time,
+    map_websocket_binary_time,
+)
 
 # セッション区切りの既定値。1台のカメラの「連続した撮影期間」を、1時間の
 # 無受信で区切る（文書 §3）。撮影の実態に合わせて CLI で変更できる。
 DEFAULT_GAP_THRESHOLD_SECONDS = 3600.0
 
 # 経路の判別（文書 §2）。蓄積から判別できるのは、運転モード保存の印
-# （サイドカーの operating_frame）があるかどうかだけである。
+# （サイドカーの operating_frame）と、WebSocket バイナリ経路の印
+# （サイドカーの websocket_frame。段階1 S1-3 で保存時に付ける）である。
+# どちらの印も無いフレームはスナップショット経路として扱う（印が付く
+# 前の既存蓄積に含まれる WebSocket 経路分は判別できない。文書 §2）。
 _PATH_SNAPSHOT = 'snapshot'
 _PATH_OPERATING = 'operating'
+_PATH_WEBSOCKET = 'websocket'
 _ADAPTER_BY_PATH = {
     _PATH_SNAPSHOT: 'esp32cam_snapshot',
     _PATH_OPERATING: 'esp32cam_high_rate',
+    _PATH_WEBSOCKET: 'esp32cam_websocket',
 }
 
 
@@ -50,7 +60,7 @@ class Frame:
     stored_at: datetime
     # C-3 の写像結果。撮影時刻の値が蓄積に無い場合は None。
     mapped: UnifiedCaptureTime | None
-    # 取り込み経路の判別（_PATH_SNAPSHOT / _PATH_OPERATING）。
+    # 取り込み経路の判別（_PATH_SNAPSHOT / _PATH_OPERATING / _PATH_WEBSOCKET）。
     path: str
     # サイドカーが読めなかった（無い・壊れている）フレームの印。
     sidecar_missing: bool
@@ -87,13 +97,18 @@ def _classify(sidecar):
     """サイドカーから取り込み経路を判別する（文書 §2）。
 
     運転モードで保存されたフレームは、サイドカーに operating_frame
-    （capture_time_estimated の印を含む）を持つ。それ以外はスナップ
-    ショット経路（POST /upload）として扱う。WebSocket バイナリ経路の
-    保存値は蓄積上ではスナップショット経路と区別できないため、判別
-    できないフレームはスナップショット経路に寄せる（文書 §2 の制限）。
+    （capture_time_estimated の印を含む）を持つ。WebSocket バイナリ
+    経路で保存されたフレームは、サイドカーに websocket_frame を持つ
+    （段階1 S1-3 で保存時に付ける印）。それ以外はスナップショット
+    経路（POST /upload）として扱う。印が付く前の既存蓄積では
+    WebSocket バイナリ経路の保存値はスナップショット経路と区別
+    できないため、その分のフレームはスナップショット経路に寄せる
+    （文書 §2 の制限）。
     """
     if sidecar is not None and isinstance(sidecar.get('operating_frame'), dict):
         return _PATH_OPERATING
+    if sidecar is not None and isinstance(sidecar.get('websocket_frame'), dict):
+        return _PATH_WEBSOCKET
     return _PATH_SNAPSHOT
 
 
@@ -103,6 +118,8 @@ def _map_frame(captured_at, stored_at, path):
         return None
     if path == _PATH_OPERATING:
         return map_operating_time(captured_at, stored_at)
+    if path == _PATH_WEBSOCKET:
+        return map_websocket_binary_time(captured_at, stored_at)
     return map_snapshot_time(captured_at, stored_at)
 
 
@@ -225,7 +242,7 @@ def build_session_meta(device_id, adapter, frames, profile):
                  'capture_time_estimated': sample.capture_time_estimated,
                  'sync': None}
     else:
-        clock = {'clock_source': 'host' if adapter == 'esp32cam_high_rate' else 'device',
+        clock = {'clock_source': 'host' if adapter in ('esp32cam_high_rate', 'esp32cam_websocket') else 'device',
                  'time_class': 'estimated',
                  'capture_time_estimated': True,
                  'sync': None}
