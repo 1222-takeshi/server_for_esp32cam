@@ -1,0 +1,42 @@
+# ESP32-CAM の型式既定プロファイル。
+# 形式の定義は docs/design/camera_profiles.md。ここに置くのは型式の公称値であり、
+# 個体の較正値ではない。内部パラメータは公称画角からの換算値で、
+# intrinsics.calibration_version は 0（未較正）を表す。
+/**:
+  ros__parameters:
+    profile:
+      model: esp32cam
+      unit: default
+      schema_version: 1
+      revision: 1
+    sensor:
+      # OV2640（AI-Thinker 系 ESP32-CAM モジュールの標準センサ）。
+      model: OV2640
+      pixel_size_um: 2.2 # OV2640 データシートの画素ピッチ
+      lens_focal_length_mm: 0.0 # 0 = 未指定（付属レンズはモジュールのロットで異なるため、型式既定では固定しない）
+    imaging:
+      resolution_width_px: 1600 # OV2640 の最大解像度（UXGA）
+      resolution_height_px: 1200
+      horizontal_fov_deg: 66.0 # 標準レンズの公称値（未実測）
+    capture:
+      exposure_mode: auto
+      exposure_value: 0
+      jpeg_quality: 12 # ファームウェアの既定（desired config 未指定時の値）
+    orientation:
+      rotation_deg: 0
+      flip_horizontal: false
+      flip_vertical: false
+    intrinsics:
+      calibration_version: 0 # 0 = 未較正（以下の値は公称画角からの換算値）
+      fx_px: 1231.9 # (1600 / 2) / tan(66° / 2) の換算値
+      fy_px: 1231.9
+      cx_px: 800.0 # 画像中心（公称）
+      cy_px: 600.0
+      distortion_model: plumb_bob
+      distortion_k1: 0.0
+      distortion_k2: 0.0
+      distortion_p1: 0.0
+      distortion_p2: 0.0
+      distortion_k3: 0.0
+    operation:
+      expected_interval_seconds: 0.0 # 0 = 未設定（個体ごとに置く）

@@ -1,0 +1,34 @@
+# 個体プロファイルの雛形例。
+# 実際の個体は、個体識別子（デバイス ID）をファイル名にしてこの形式で追加する
+# （例: esp32cam-01.yaml）。ここに書くのは、その個体で決まる値だけ
+# （型式既定からの差分）。値はいずれも形式を示すための例であり、
+# 実在の個体の実測値ではない。
+/**:
+  ros__parameters:
+    profile:
+      model: esp32cam
+      unit: example-01
+      schema_version: 1
+      revision: 1
+    orientation:
+      flip_vertical: true # 逆さ設置の例
+    installation:
+      place: example-room # 例
+      frame_id: room # 座標系の定義の書き方は docs/design/camera_profiles.md
+      position_x_m: 0.0
+      position_y_m: 0.0
+      position_z_m: 2.0
+      roll_deg: 0.0
+      pitch_deg: 0.0
+      yaw_deg: 0.0
+    operation:
+      expected_interval_seconds: 300.0 # 例
+
+# 設置変更の履歴（解決とハッシュの対象外）。設置を変えたらここへ追記し、
+# ros__parameters 側の設置を新しい値に書き換えて profile.revision を上げる。
+# 同じ版のまま中身を差し替えない（docs/design/camera_profiles.md）。
+installation_history:
+  - revision: 1
+    installed_at: "2026-12-04"
+    place: example-room
+    note: 初期設置（例）
