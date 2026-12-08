@@ -442,3 +442,34 @@ def test_fault_diagnostic_failure_does_not_stop_recognition_or_retry(runtime, mo
     assert rt.status()['fault_context']['errors'] == 2
     assert rt.status()['counters']['fresh_success'] == 1
     assert not rt.guard.status()['paused']
+
+
+def test_saved_capture_uses_receiver_clock_epoch(app, tmp_path, monkeypatch):
+    raw_now = 9_000_000_000
+
+    def raw_time_ns(clock_id):
+        assert clock_id == time.CLOCK_MONOTONIC_RAW
+        return raw_now * 1000
+
+    monkeypatch.setattr(time, "clock_gettime_ns", raw_time_ns)
+    rt = OperatingRuntime(app, object(), "cam", "private", tmp_path / "diagnostics")
+    saved = []
+
+    def capture_time(*args, captured_at, **kwargs):
+        saved.append(captured_at)
+        raise RuntimeError("stop before saving")
+
+    monkeypatch.setattr(rt.app.extensions["storage"], "save_image", capture_time)
+    try:
+        assert rt.receiver.clock_us() == raw_now
+        rt.retention_ok = True
+        rt.mode.hello(7, 0)
+        assert rt.mode.acknowledge(7, rt.mode.version, "eco", 1)
+        before = datetime.now(timezone.utc)
+        with pytest.raises(RuntimeError, match="stop before saving"):
+            rt._save("cam", MINIMAL_JPEG, (CAT,), (7, rt.mode.version, 1, raw_now - 50_000))
+        after = datetime.now(timezone.utc)
+        delay = timedelta(milliseconds=50)
+        assert before - delay <= saved[0] <= after - delay
+    finally:
+        rt.close()

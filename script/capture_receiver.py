@@ -123,6 +123,15 @@ def _detections(value):
     return result
 
 
+def raw_clock_ns() -> int:
+    """Read the Linux host clock without NTP rate adjustments."""
+    return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+
+
+def _raw_clock_us() -> int:
+    return raw_clock_ns() // 1000
+
+
 class CaptureReceiver:
     def __init__(self, *, camera_id, device_api_key, detector=None, event_sink=None,
                  clock_us=None, max_age_ms=500, max_duration_s=3600,
@@ -150,7 +159,7 @@ class CaptureReceiver:
         self.clock_diagnostics = ClockDiagnostics.from_env()
         self.result_sink, self.profile, self.continuous = result_sink, profile, continuous
         self.health_check = health_check
-        self.clock_us = clock_us or (lambda: time.monotonic_ns() // 1000)
+        self.clock_us = clock_us or _raw_clock_us
         self.max_age_us = max_age_ms * 1000
         self.inference_reserve_us = inference_reserve_ms * 1000
         self.tracking_ping_interval_us = tracking_ping_interval_ms * 1000

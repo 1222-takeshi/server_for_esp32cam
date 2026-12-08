@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from script.capture_receiver import create_receiver, serve_live
+from script.capture_receiver import create_receiver, raw_clock_ns, serve_live
 
 EVENT_LIMIT = 100_000
 BYTE_LIMIT = 128 * 1024 * 1024
@@ -52,8 +52,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model", type=Path, help="optional 320px cat ONNX model")
     parser.add_argument("--num-threads", type=_integer(1, 256), default=4,
                         help="ONNX intra-op threads (default: 4)")
-    parser.add_argument("--clock-source", choices=("monotonic", "raw"), default="monotonic",
-                        help="use raw on Linux to exclude NTP rate adjustments")
+    parser.add_argument("--clock-source", choices=("monotonic", "raw"), default="raw",
+                        help="host clock for the entire run (default: raw; monotonic for comparison)")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", args.camera_id):
         parser.error("camera ID must be 1..64 ASCII letters, digits, '-' or '_'")
@@ -64,7 +64,7 @@ def _select_clock_ns(source: str):
     if source == "raw":
         if not hasattr(time, "CLOCK_MONOTONIC_RAW"):
             raise ValueError("raw clock is unavailable on this platform")
-        return lambda: time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+        return raw_clock_ns
     return time.monotonic_ns
 
 
@@ -136,7 +136,7 @@ class BoundedJsonl:
         self.first_accepted = threading.Event()
         self.first_accepted_ns: int | None = None
         self.first_accepted_utc: str | None = None
-        self.clock_ns = clock_ns or time.monotonic_ns
+        self.clock_ns = clock_ns or raw_clock_ns
 
     def event(self, payload: dict) -> None:
         # Receiver serializes sink calls. Never call receiver methods here.
@@ -166,7 +166,7 @@ class BoundedJsonl:
 
 def _monitor(receiver, server_thread: threading.Thread, writer: BoundedJsonl,
              duration_s: int, warmup_s: int, window: dict, clock_ns=None) -> str:
-    clock_ns = clock_ns or time.monotonic_ns
+    clock_ns = clock_ns or raw_clock_ns
     ready_ns = clock_ns()
     window["listener_ready_monotonic_ns"] = ready_ns
     deadline_ns = ready_ns + int(CONNECTION_WAIT_SECONDS * 1_000_000_000)

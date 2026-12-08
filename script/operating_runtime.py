@@ -45,12 +45,12 @@ class HardwareProbe:
 
 class OperatingRuntime:
     def __init__(self, app, detector, camera_id, device_key, diagnostic_dir, *,
-                 clock=time.monotonic, sampler=sample_resources, hardware=None):
-        self.app, self.camera_id, self.clock = app, camera_id, clock
+                 clock=None, sampler=sample_resources, hardware=None):
+        self.app, self.camera_id, self.clock = app, camera_id, clock or time.monotonic
         self.sampler, self.hardware = sampler, hardware or HardwareProbe()
         self.diagnostic_dir = Path(diagnostic_dir)
-        self.mode = OperatingMode(clock=clock)
-        self.guard = ResourceGuard(clock=clock)
+        self.mode = OperatingMode(clock=self.clock)
+        self.guard = ResourceGuard(clock=self.clock)
         self.ram_lock, self.diagnostic_lock = Lock(), Lock()
         self.latest = None
         self.counters = {}
@@ -62,7 +62,6 @@ class OperatingRuntime:
                        "rss_bytes": 0, "thermal_ok": False}
         self.notification_errors = 0
         self.diagnostic = None
-        self.fault_context = FaultContext(clock=clock)
         self.fault_context_errors = 0
         self._tracker, self._tracking_generation = None, None
         self.stop = Event()
@@ -70,14 +69,16 @@ class OperatingRuntime:
         self.maintenance = None
         self.retention_ok = None
         self.retention_interval_seconds = 3600
-        self.writer = RepresentativeWriter(self._save, self.guard, clock=clock,
+        self.writer = RepresentativeWriter(self._save, self.guard, clock=self.clock,
                     keep_only_detected=app.config["KEEP_ONLY_DETECTED_SNAPSHOTS"])
+        # The production receiver owns the frame clock. An injected clock still drives tests.
         self.receiver = create_receiver(camera_id=camera_id, device_api_key=device_key,
                     detector=detector, event_sink=self._event, result_sink=self._result,
                     profile=self.mode, continuous=True, health_check=self._protect,
                     inference_reserve_ms=165,
                     tracking_ping_interval_ms=50,
-                    clock_us=lambda: int(clock() * 1_000_000))
+                    clock_us=None if clock is None else lambda: int(clock() * 1_000_000))
+        self.fault_context = FaultContext(clock=self.clock, observed_clock_us=self.receiver.clock_us)
 
     def _event(self, event):
         try:
@@ -129,7 +130,8 @@ class OperatingRuntime:
                 return False
         # Never keep the mode lock across filesystem, SQLite, retention or HTTP.
         storage, store = self.app.extensions["storage"], self.app.extensions["metadata_store"]
-        captured = datetime.now(timezone.utc) - timedelta(microseconds=max(0, int(self.clock() * 1_000_000) - identity[3]))
+        elapsed_us = max(0, self.receiver.clock_us() - identity[3])
+        captured = datetime.now(timezone.utc) - timedelta(microseconds=elapsed_us)
         stored = storage.save_image(jpeg, "image/jpeg", device_id=camera, captured_at=captured)
         try:
             sidecar = (storage.upload_dir / stored.relative_path).with_suffix(".jpg.json")

@@ -216,7 +216,7 @@ def test_late_accepted_frame_does_not_start_measurement(monkeypatch: pytest.Monk
     writer.first_accepted_utc = "late"
     writer.first_accepted.set()
     ticks = iter((0, 182_000_000_000))
-    monkeypatch.setattr(live_observer.time, "monotonic_ns", lambda: next(ticks))
+    monkeypatch.setattr(live_observer, "raw_clock_ns", lambda: next(ticks))
     receiver = FakeReceiver(writer.event, [])
     thread = threading.current_thread()
     window = {"first_accepted_monotonic_ns": None, "measurement_end_monotonic_ns": None}
@@ -230,7 +230,7 @@ def test_raw_clock_is_shared_by_receiver_writer_and_window(tmp_path, monkeypatch
     monkeypatch.setattr(live_observer.time, "CLOCK_MONOTONIC_RAW", 4, raising=False)
     monkeypatch.setattr(live_observer.time, "clock_gettime_ns",
                         lambda clock_id: live_observer.time.monotonic_ns() + offset)
-    parsed = args(tmp_path, "--clock-source", "raw")
+    parsed = args(tmp_path)
     order = []
 
     def make_receiver(**kwargs):

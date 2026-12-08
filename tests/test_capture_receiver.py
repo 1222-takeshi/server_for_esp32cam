@@ -1039,3 +1039,16 @@ def test_clock_diagnostics_leave_full_file_untouched(monkeypatch, tmp_path, exce
     writer._write({"n": 0})
     writer._write({"n": 1})
     assert path.stat().st_size == size
+
+
+def test_receiver_defaults_to_raw_clock_in_microseconds(monkeypatch):
+    calls = []
+
+    def clock_gettime_ns(clock_id):
+        calls.append(clock_id)
+        return 1_234_567_890
+
+    monkeypatch.setattr(time, "clock_gettime_ns", clock_gettime_ns)
+    receiver = create_receiver(device_api_key="private")
+    assert receiver.clock_us() == 1_234_567
+    assert calls == [time.CLOCK_MONOTONIC_RAW]
