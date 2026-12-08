@@ -82,10 +82,10 @@ python -m script.live_observer \
 For cat inference, add `--model /private/path/cat.onnx` (threshold 0.5).
 The [Pi-only trial](raspi-high-rate-recognition-results.md) used `--num-threads 3`
 (1–256, default 4); the manifest
-records the value actually passed to the detector. Use `--clock-source raw` on
-Linux for a shared receiver/event/window/footer clock without NTP rate slewing;
-unsupported platforms fail before output creation. The default `monotonic`
-remains available. See [Python clock constants](https://docs.python.org/3/library/time.html#time.CLOCK_MONOTONIC_RAW).
+records the value actually passed to the detector. The default `--clock-source raw`
+uses a shared receiver/event/window/footer clock without NTP rate slewing on Linux.
+Select `--clock-source monotonic` for comparison runs or on platforms without the
+raw clock. See [Python clock constants](https://docs.python.org/3/library/time.html#time.CLOCK_MONOTONIC_RAW).
 Run the listener and model
 on the Raspberry Pi for Pi-only acceptance; a Mac listener is reference only. The
 output directory must be new, outside the repository, and mode 0700; its files

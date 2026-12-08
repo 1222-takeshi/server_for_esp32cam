@@ -17,8 +17,9 @@ COUNTER_MAX = 2**64 - 1
 
 
 class FaultContext:
-    def __init__(self, *, clock=time.monotonic):
+    def __init__(self, *, clock=time.monotonic, observed_clock_us=None):
         self.clock, self.lock = clock, Lock()
+        self.observed_clock_us = observed_clock_us or (lambda: int(self.clock() * 1_000_000))
         self.ring, self.pending = deque(maxlen=8), None
         self.last_emission = -float("inf")
         self.coalesced = self.invalid = self.attempted = self.unknown = self.rejected = 0
@@ -44,7 +45,7 @@ class FaultContext:
                 or status not in {"accepted", "success", "dropped", "failed", "closed"}):
             self._reject()
             return
-        record = {"status": status, "observed_host_us": int(self.clock() * 1_000_000)}
+        record = {"status": status, "observed_host_us": self.observed_clock_us()}
         reason = event.get("reason")
         known = type(reason) is str and len(reason) <= 64 and reason in REASONS
         record["reason"] = reason if known else "inference_failed" if status == "failed" else "other"

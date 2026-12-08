@@ -145,15 +145,9 @@ class ClockWindow:
 
     A delayed exchange cannot discard still-valid tighter evidence. Each sample
     keeps its original expiry; new exchanges never renew an older sample.
-    Empty intersections and definitely future captures fail closed.
-
-    Judgment walks the samples newest first. A sample taken before the
-    camera clock was stepped, or over an asymmetric path, can date a frame
-    in the future and would otherwise veto every frame for its full 10 s
-    lifetime, even while fresh exchanges keep agreeing with each other.
-    Once two fresh samples agree on an interval, one older dissenting
-    sample no longer vetoes the frame. A dissent by either of the two
-    freshest samples still fails closed.
+    Walk newest first and keep the intersection of the consecutive agreeing
+    samples. An invalid or disjoint older sample ends the walk. Keep the
+    intersection at that boundary only if at least two samples contributed.
     """
 
     def __init__(self) -> None:
@@ -172,16 +166,14 @@ class ClockWindow:
             if not (sample.boot_id != frame.boot_id or sample.received_us > received_us
                     or received_us - sample.received_us > 10_000_000)
         ]
-        agreed: list[tuple[int, int]] = []
-        for sample in reversed(live):
+        intersection = None
+        for agreed, sample in enumerate(reversed(live)):
             bounds = sample.age_bounds_us(frame, received_us)
+            if bounds is not None and intersection is not None:
+                low = max(intersection[0], bounds[0])
+                high = min(intersection[1], bounds[1])
+                bounds = (low, high) if low <= high else None
             if bounds is None:
-                if len(agreed) >= 2:
-                    break
-                return None
-            agreed.append(bounds)
-        if not agreed:
-            return None
-        low = max(bounds[0] for bounds in agreed)
-        high = min(bounds[1] for bounds in agreed)
-        return (low, high) if low <= high else None
+                return intersection if agreed >= 2 else None
+            intersection = bounds
+        return intersection
