@@ -211,3 +211,41 @@ def test_clock_window_one_agreeing_sample_does_not_override_a_dissenter():
     frame = decode_frame(packet(captured=2_100_000, sent=2_125_000))
     window = _window_with(stale, fresh)
     assert window.age_bounds_us(frame, 2_150_000) is None
+
+
+def test_clock_window_stops_at_first_disjoint_interval():
+    frame = decode_frame(packet(captured=1_000_000, sent=1_000_001))
+    received = 1_100_000
+    oldest = ClockSample.from_exchange(11, 900_000, 909_990, 910_010)
+    boundary = ClockSample.from_exchange(11, 910_000, 949_990, 950_010)
+    fresh1 = ClockSample.from_exchange(11, 950_000, 959_900, 960_100)
+    fresh2 = ClockSample.from_exchange(11, 1_000_000, 1_009_800, 1_010_200)
+
+    assert oldest.age_bounds_us(frame, received) == (89_970, 90_030)
+    assert boundary.age_bounds_us(frame, received) == (59_972, 60_028)
+    assert _window_with(oldest, boundary, fresh1, fresh2).age_bounds_us(
+        frame, received) == (89_890, 90_110)
+    assert _window_with(boundary, fresh1).age_bounds_us(frame, received) is None
+
+
+def test_clock_window_recovers_fresh_prefix_during_offset_slew():
+    frame = decode_frame(packet(captured=4_000_000, sent=4_000_001))
+    window = ClockWindow()
+    for device in range(1_000_000, 4_000_001, 1_000_000):
+        # Offset rises 3 ms/s, outside the 200 ppm drift bound.
+        host = device + 10_000 + device * 3 // 1000
+        window.add(ClockSample.from_exchange(11, device, host - 1600, host + 1600))
+
+    assert window.age_bounds_us(frame, 4_072_000) == (51_200, 51_600)
+
+
+def test_clock_window_recovers_after_two_exchanges_following_clock_step():
+    frame = decode_frame(packet(captured=3_000_000, sent=3_000_001))
+    before = ClockSample.from_exchange(11, 1_000_000, 1_069_900, 1_070_100)
+    first = ClockSample.from_exchange(11, 2_000_000, 2_009_900, 2_010_100)
+    second = ClockSample.from_exchange(11, 3_000_000, 3_009_900, 3_010_100)
+    received = 3_110_000
+
+    assert before.age_bounds_us(frame, received) == (39_500, 40_500)
+    assert _window_with(before, first).age_bounds_us(frame, received) is None
+    assert _window_with(before, first, second).age_bounds_us(frame, received) == (99_900, 100_100)
