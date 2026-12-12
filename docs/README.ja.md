@@ -1,5 +1,7 @@
 # ESP32-CAM スナップショットサーバー
 
+English: [../README.md](../README.md)
+
 このプロジェクトは、ESP32-CAM 向けの **snapshot-first な中央サーバー** を提供します。現在のマイルストーンは次まで広がっています。
 
 * 複数の ESP32-CAM から HTTP 経由で JPEG スナップショットを受信する
@@ -45,13 +47,13 @@
 
 セットアップ、使用方法、トラブルシューティング、今後の開発に関する詳細は `docs/ja` ディレクトリを参照してください。
 
-*   [要件](docs/ja/requirements.md)
-*   [事業・導入シナリオとKPI](docs/ja/business-scenarios.md) - ペット監視MVP、1週間連続稼働、Raspberry Pi Zero候補、0円運用方針を定義します。
-*   [セットアップとインストール](docs/ja/setup.md) - macOSでの `.venv` 作成、依存関係インストール、ESP32-CAM接続時の前提を含みます。
-*   [プロジェクトの実行](docs/ja/running.md) - macOSのLAN IP確認と実行手順を含みます。
-*   [使用方法](docs/ja/usage.md)
-*   [トラブルシューティング](docs/ja/troubleshooting.md)
-*   [コントリビューション](docs/ja/contributing.md)
-*   [将来の開発 / ロードマップ](docs/ja/roadmap.md)
-*   [ライセンス](docs/ja/license.md)
-*   [謝辞](docs/ja/acknowledgments.md)
+*   [要件](ja/requirements.md)
+*   [事業・導入シナリオとKPI](ja/business-scenarios.md) - ペット監視MVP、1週間連続稼働、Raspberry Pi Zero候補、0円運用方針を定義します。
+*   [セットアップとインストール](ja/setup.md) - macOSでの `.venv` 作成、依存関係インストール、ESP32-CAM接続時の前提を含みます。
+*   [プロジェクトの実行](ja/running.md) - macOSのLAN IP確認と実行手順を含みます。
+*   [使用方法](ja/usage.md)
+*   [トラブルシューティング](ja/troubleshooting.md)
+*   [コントリビューション](ja/contributing.md)
+*   [将来の開発 / ロードマップ](ja/roadmap.md)
+*   [ライセンス](ja/license.md)
+*   [謝辞](ja/acknowledgments.md)
