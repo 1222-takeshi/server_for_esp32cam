@@ -1,5 +1,7 @@
 # ESP32-CAM Snapshot Server
 
+Japanese: [docs/README.ja.md](docs/README.ja.md)
+
 This project provides a **snapshot-first central server** for ESP32-CAM devices.
 The current milestone now covers:
 
