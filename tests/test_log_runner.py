@@ -207,3 +207,25 @@ def test_sigint_during_child_start_is_preserved(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", interrupted_start)
     assert run([sys.executable, "-c", "import time; time.sleep(60)"],
                LogBudget(tmp_path / "logs")) == 128 + signal.SIGINT
+
+
+def test_steady_state_appends_do_not_rescan_the_directory(tmp_path, monkeypatch):
+    budget = LogBudget(tmp_path / "logs", max_bytes=1024 * 1024, line_bytes=256,
+                       records_per_minute=1000)
+    budget.line("first")
+    calls = []
+    original = budget._prepare
+    monkeypatch.setattr(budget, "_prepare", lambda: (calls.append(1), original())[1])
+    for i in range(50):
+        budget.line(f"message {i}")
+    assert calls == []
+    assert len(entries(budget.directory)) == 51
+
+
+def test_failed_write_forces_revalidation_on_next_record(tmp_path):
+    budget = LogBudget(tmp_path / "logs", line_bytes=256, records_per_minute=1000)
+    budget.line("a")
+    (budget.directory / "runtime.log").unlink()
+    (budget.directory / "runtime.log").symlink_to(tmp_path / "elsewhere")
+    budget.line("b")  # O_NOFOLLOW rejects the symlink
+    assert budget.write_errors == 1 and budget._size is None
