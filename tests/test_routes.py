@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 from unittest.mock import patch
 
+import pytest
 from flask import request
 from PIL import Image
 
@@ -490,7 +491,8 @@ def test_camera_pages_support_bounded_pagination(client):
     assert "Showing 2–2 of 2 cameras" in boundary.get_data(as_text=True)
 
 
-def test_api_cameras_returns_pagination_envelope(client):
+@pytest.mark.parametrize(("offset", "truncated"), [(0, True), (1, False)])
+def test_api_cameras_returns_pagination_envelope(client, offset, truncated):
     client.post(
         "/upload",
         data=MINIMAL_JPEG,
@@ -506,13 +508,14 @@ def test_api_cameras_returns_pagination_envelope(client):
         },
     )
 
-    response = client.get("/api/cameras?limit=1&offset=1")
+    response = client.get("/api/cameras", query_string={"limit": 1, "offset": offset})
     body = response.get_json()
 
     assert response.status_code == 200
     assert body["total"] == 2
     assert body["limit"] == 1
-    assert body["offset"] == 1
+    assert body["offset"] == offset
+    assert body["truncated"] is truncated
     assert len(body["cameras"]) == 1
 
 
