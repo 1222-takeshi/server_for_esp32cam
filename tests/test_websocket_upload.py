@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -56,6 +57,26 @@ def test_handle_binary_snapshot_upload_rejects_non_jpeg_payload(app):
         "type": "snapshot.error",
         "message": "Invalid or corrupted JPEG payload",
     }
+
+
+def test_handle_binary_snapshot_upload_marks_sidecar_as_websocket_frame(app):
+    with app.app_context():
+        response = handle_binary_snapshot_upload(
+            JPEG_BYTES,
+            camera_id="esp32cam-01",
+            captured_at=datetime(2026, 5, 9, 2, 30, tzinfo=timezone.utc),
+        )
+
+    assert response["type"] == "snapshot.stored"
+    upload_dir = app.extensions["storage"].upload_dir
+    sidecars = list(upload_dir.rglob("*.jpg.json"))
+    assert len(sidecars) == 1
+    payload = json.loads(sidecars[0].read_text())
+    # この経路の保存値は到着時刻ベースの推定であり、デバイス申告の
+    # 撮影時刻と区別できる印がサイドカーに残る（段階1 S1-3）。
+    assert payload["websocket_frame"] == {"capture_time_estimated": True}
+    assert payload["device_id"] == "esp32cam-01"
+    assert payload["captured_at"] == "2026-05-09T02:30:00+00:00"
 
 
 def test_upload_metrics_track_invalid_binary_payload_errors(app):

@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   rust:
-    # #622: run on the DGX Spark self-hosted runner (ARM64).
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    # #663: standard GitHub-hosted ARM64, matching the production host.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
       TURBOJPEG_SOURCE: explicit
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-audit
-          key: esp32cam-cargo-audit-v2-0.22.2-${{ runner.os }}-${{ steps.native.outputs.arch }}
+          key: esp32cam-cargo-audit-v3-ubuntu-24.04-0.22.2-${{ runner.os }}-${{ steps.native.outputs.arch }}
         id: audit-cache
       - if: steps.audit-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --version 0.22.2 --locked

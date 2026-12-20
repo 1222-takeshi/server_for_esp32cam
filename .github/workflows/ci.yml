@@ -22,9 +22,9 @@ concurrency:
 
 jobs:
   changes:
-    # #622: run on the DGX Spark self-hosted runner (ARM64) so CI does not
-    # depend on hosted-runner billing state.
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    # #663: standard GitHub-hosted ARM64. Ubuntu 24.04 matches the
+    # production host, and standard runners are free on public repos.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       # Job-level `permissions:` replaces (not merges with) the
@@ -59,8 +59,7 @@ jobs:
   compile-operating-firmware:
     needs: changes
     if: needs.changes.outputs.operating_firmware == 'true'
-    # #622: run on the DGX Spark self-hosted runner (ARM64).
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +69,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: platformio-operating-${{ hashFiles('firmware/esp32cam-http-upload/platformio.ini') }}
+          key: platformio-operating-ubuntu-24.04-arm-${{ hashFiles('firmware/esp32cam-http-upload/platformio.ini') }}
       - run: pip install platformio==6.1.19 "pytest>=9.0.3,<10.0"
       - name: Compile ordinary HTTP, legacy experiment and both profile cadences without credentials
         working-directory: firmware/esp32cam-http-upload
@@ -82,8 +81,7 @@ jobs:
         run: python -m pytest --noconftest -q tests/test_websocket_masking_host.py
 
   test:
-    # Trial for #620: run on the DGX Spark self-hosted runner (ARM64).
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -101,7 +99,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Install SQLite CLI for backup tests
         run: |
-          # Self-hosted runners have no sudo; skip when sqlite3 is present.
+          # Skip the install when the runner image already provides sqlite3.
           if ! command -v sqlite3 >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y sqlite3
@@ -127,8 +125,7 @@ jobs:
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 
   dependency-audit:
-    # #622: run on the DGX Spark self-hosted runner (ARM64).
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -165,15 +162,14 @@ jobs:
     # sketch is one of the slower jobs here and has no bearing on
     # script/docs/tests-only changes. See #350.
     if: needs.changes.outputs.esp32_example == 'true'
-    # #622: runs on the DGX self-hosted runner like every other job. The
-    # arduino/compile-sketches action cannot be used here: it downloads an
-    # x86_64 arduino-cli, which cannot execute on the ARM64 runner. The
+    # The arduino/compile-sketches action cannot be used here: it downloads
+    # an x86_64 arduino-cli, which cannot execute on the ARM64 runner. The
     # official arduino-cli ships a Linux ARM64 build, so this job installs
     # it directly (version and SHA256 pinned below) and drives the same
     # core install + compile steps the action wrapped. The ESP32 core
-    # version is pinned too (verified on the DGX runner, 2026-11-27);
+    # version is pinned too (first verified on ARM64 on 2026-11-27);
     # bump it deliberately, like this repo's other pins.
-    runs-on: [self-hosted, Linux, ARM64, dgx-spark]
+    runs-on: ubuntu-24.04-arm
     # The Arduino toolchain cache key includes hashFiles of this workflow
     # file, so any future edit to it invalidates the cache -- give this job
     # enough headroom for a fully cold core download + compile, not just
@@ -192,9 +188,9 @@ jobs:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: arduino15-esp32cam-${{ hashFiles('.github/workflows/ci.yml') }}
+          key: arduino15-esp32cam-ubuntu-24.04-arm-${{ hashFiles('.github/workflows/ci.yml') }}
           restore-keys: |
-            arduino15-esp32cam-
+            arduino15-esp32cam-ubuntu-24.04-arm-
       - name: Install arduino-cli (Linux ARM64)
         run: |
           set -euo pipefail
