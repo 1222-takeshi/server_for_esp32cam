@@ -719,7 +719,7 @@ def test_retention_skips_undeletable_file_and_keeps_evicting():
         return 10
 
     deleted, deleted_bytes = _run_retention_scan(
-        policy=StorageRetentionPolicy(max_bytes=15),
+        policy=StorageRetentionPolicy(max_bytes=5),
         candidates=[("cam-a/locked.jpg", 10, stored_at), ("cam-a/old.jpg", 10, stored_at)],
         total_bytes=20,
         delete_file=delete_file,
