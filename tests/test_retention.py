@@ -25,6 +25,7 @@ from script.config import gunicorn_preload_requested, gunicorn_worker_count
 from script.retention import (
     RetentionScanGate,
     RetentionScheduler,
+    _run_retention_scan,
     apply_device_log_retention,
     apply_upload_retention,
     apply_video_upload_retention,
@@ -707,3 +708,22 @@ def test_disk_usage_check_interval_skips_intermediate_uploads(app_factory):
 
     # Scans on calls 1 and 3 (interval boundary), skips call 2.
     assert disk_usage.call_count == 2
+
+
+def test_retention_skips_undeletable_file_and_keeps_evicting():
+    stored_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def delete_file(relative_path):
+        if relative_path == "cam-a/locked.jpg":
+            raise PermissionError(relative_path)
+        return 10
+
+    deleted, deleted_bytes = _run_retention_scan(
+        policy=StorageRetentionPolicy(max_bytes=15),
+        candidates=[("cam-a/locked.jpg", 10, stored_at), ("cam-a/old.jpg", 10, stored_at)],
+        total_bytes=20,
+        delete_file=delete_file,
+    )
+
+    assert deleted == ["cam-a/old.jpg"]
+    assert deleted_bytes == 10
