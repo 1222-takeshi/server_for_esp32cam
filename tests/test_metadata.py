@@ -2072,3 +2072,54 @@ def test_list_video_retention_candidates_excludes_paths_but_keeps_their_bytes(tm
         "cam-a/videos/kept.mp4"
     ]
     assert total_bytes == 912
+
+
+def _keyset_plans(conn, iterate):
+    """Run `iterate` and return the query plan of each cursor-bounded SELECT."""
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+    try:
+        iterate()
+    finally:
+        conn.set_trace_callback(None)
+    return [
+        " | ".join(row["detail"] for row in conn.execute("EXPLAIN QUERY PLAN " + sql))
+        for sql in statements
+        if "(stored_at, id) >" in sql
+    ]
+
+
+def test_keyset_iterators_seek_the_stored_at_index_on_later_batches(tmp_path):
+    """Each later batch must seek to the cursor, not rescan or re-sort the
+    whole backlog."""
+    store = SQLiteMetadataStore(tmp_path / "keyset.sqlite3")
+    stored_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for index in range(3):
+        name = f"{index}.jpg"
+        store.record_snapshot(
+            _stored_image(
+                name=name,
+                relative_path=name,
+                camera_id=None,
+                captured_at=None,
+                stored_at=stored_at,
+            )
+        )
+    conn = store._get_connection()
+    with conn:
+        conn.execute("UPDATE snapshots SET inference_status = 'pending'")
+
+    retention = _keyset_plans(
+        conn, lambda: list(store.iter_snapshot_retention_candidates(batch_size=1))
+    )
+    videos = conn.execute(
+        "EXPLAIN QUERY PLAN SELECT id FROM videos WHERE (stored_at, id) > (?, ?) "
+        "ORDER BY stored_at ASC, id ASC",
+        ("", 0),
+    ).fetchall()
+    pending = _keyset_plans(conn, lambda: list(store.iter_pending_snapshot_ids(batch_size=1)))
+
+    assert retention and pending
+    assert all("idx_snapshots_stored_at (stored_at>?)" in plan for plan in retention)
+    assert any("idx_videos_stored_at (stored_at>?)" in row["detail"] for row in videos)
+    assert all("idx_snapshots_inference_pending (stored_at>?)" in plan for plan in pending)

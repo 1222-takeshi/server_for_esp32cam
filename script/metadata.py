@@ -716,8 +716,11 @@ class SQLiteMetadataStore:
                 conditions.append("stored_at < ?")
                 params.append(older_than.isoformat())
             if cursor_stored_at is not None:
-                conditions.append("(stored_at > ? OR (stored_at = ? AND id > ?))")
-                params.extend([cursor_stored_at, cursor_stored_at, cursor_id])
+                # Row value, not `stored_at > ? OR ...`: SQLite can only seek
+                # the stored_at index with this form; the OR form rescans from
+                # the oldest row on every batch.
+                conditions.append("(stored_at, id) > (?, ?)")
+                params.extend([cursor_stored_at, cursor_id])
 
             query = f"SELECT id, relative_path, size, stored_at FROM {table}"
             if conditions:
@@ -1527,10 +1530,15 @@ class SQLiteMetadataStore:
             conditions = ["inference_status = 'pending'"]
             params: list[object] = []
             if cursor_stored_at is not None:
-                conditions.append("(stored_at > ? OR (stored_at = ? AND id > ?))")
-                params.extend([cursor_stored_at, cursor_stored_at, cursor_id])
+                conditions.append("(stored_at, id) > (?, ?)")
+                params.extend([cursor_stored_at, cursor_id])
 
-            query = "SELECT id, stored_at FROM snapshots WHERE " + " AND ".join(conditions)
+            # Without the hint SQLite picks idx_snapshots_inference_status and
+            # sorts the whole pending backlog for every batch.
+            query = (
+                "SELECT id, stored_at FROM snapshots "
+                "INDEXED BY idx_snapshots_inference_pending WHERE " + " AND ".join(conditions)
+            )
             query += " ORDER BY stored_at ASC, id ASC LIMIT ?"
             params.append(batch_size)
             rows = conn.execute(query, tuple(params)).fetchall()
