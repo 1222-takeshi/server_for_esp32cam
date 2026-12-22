@@ -97,8 +97,17 @@ def _run_retention_scan(
         # below -- otherwise this same missing-file candidate gets silently
         # re-evaluated (and silently skipped) on every future scan forever,
         # permanently drifting the index from disk reality.
-        with contextlib.suppress(FileNotFoundError):
-            deleted_bytes += delete_file(relative_path)
+        try:
+            with contextlib.suppress(FileNotFoundError):
+                deleted_bytes += delete_file(relative_path)
+        except OSError:
+            # One undeletable file (permissions, I/O error) must not block
+            # eviction of the others. Keep its row so a later scan retries.
+            _logger.warning("Retention could not delete %s", relative_path, exc_info=True)
+            # Treat its bytes as unreclaimable for this scan, so newer files
+            # are not evicted to make up for it.
+            total_bytes -= size
+            continue
         deleted.append(relative_path)
         total_bytes -= size
 
