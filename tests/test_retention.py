@@ -727,3 +727,25 @@ def test_retention_skips_undeletable_file_and_keeps_evicting():
 
     assert deleted == ["cam-a/old.jpg"]
     assert deleted_bytes == 10
+
+
+def test_retention_does_not_over_evict_to_compensate_for_undeletable_files():
+    stored_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def delete_file(relative_path):
+        if relative_path == "cam-a/locked.jpg":
+            raise PermissionError(relative_path)
+        return 10
+
+    deleted, _ = _run_retention_scan(
+        policy=StorageRetentionPolicy(max_bytes=15),
+        candidates=[
+            ("cam-a/locked.jpg", 20, stored_at),
+            ("cam-a/old.jpg", 10, stored_at),
+            ("cam-a/new.jpg", 10, stored_at),
+        ],
+        total_bytes=40,
+        delete_file=delete_file,
+    )
+
+    assert deleted == ["cam-a/old.jpg"]

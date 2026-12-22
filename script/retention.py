@@ -104,6 +104,9 @@ def _run_retention_scan(
             # One undeletable file (permissions, I/O error) must not block
             # eviction of the others. Keep its row so a later scan retries.
             _logger.warning("Retention could not delete %s", relative_path, exc_info=True)
+            # Treat its bytes as unreclaimable for this scan, so newer files
+            # are not evicted to make up for it.
+            total_bytes -= size
             continue
         deleted.append(relative_path)
         total_bytes -= size
