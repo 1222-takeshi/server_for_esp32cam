@@ -153,7 +153,12 @@ jobs:
           # resolution that would bypass the pinned/hashed versions above.
           pip install --no-deps -e .
       - name: Dependency vulnerability audit
-        run: pip-audit --desc on
+        # #671: Pillow 13.0.0 (latest on PyPI as of 2026-12-22) has no fixed
+        # release for CVE-2026-137940 (SIGFPE on INT32_MIN / -1 in ImageMath).
+        # This repository does not use ImageMath. Temporarily ignore this
+        # advisory until 2027-01-31; remove --ignore-vuln and update the three
+        # lockfiles once a fixed Pillow release is published.
+        run: pip-audit --desc on --ignore-vuln CVE-2026-137940
 
   compile-esp32-example:
     needs: changes
