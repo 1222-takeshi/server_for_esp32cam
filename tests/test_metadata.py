@@ -1328,6 +1328,28 @@ def test_delete_videos_by_relative_paths_spans_multiple_sqlite_in_clause_chunks(
     assert store.list_videos(limit=1) == []
 
 
+def test_deleted_camera_files_are_not_reindexed_after_restart(tmp_path):
+    db_path = tmp_path / "state.sqlite3"
+    store = SQLiteMetadataStore(db_path)
+    now = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    image = _stored_image(
+        name="a.jpg",
+        relative_path="cam-a/2026/01/01/a.jpg",
+        camera_id="cam-a",
+        captured_at=now,
+        stored_at=now,
+    )
+    store.record_snapshot(image)
+    store.delete_camera("cam-a")
+
+    restarted = SQLiteMetadataStore(db_path)
+    restarted.sync_storage_index([image])
+
+    assert restarted.filter_new_filenames(["a.jpg", "b.jpg"]) == {"b.jpg"}
+    assert restarted.get_camera("cam-a") is None
+    assert restarted.total_snapshot_count() == 0
+
+
 def test_delete_camera_cascades_snapshots(tmp_path):
     store = SQLiteMetadataStore(tmp_path / "state.sqlite3")
     now = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)

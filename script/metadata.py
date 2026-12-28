@@ -352,6 +352,12 @@ class SQLiteMetadataStore:
 
 
 
+                -- Files of deleted cameras may stay on disk (delete_files=false);
+                -- the startup index sync must not import them again (#672).
+                CREATE TABLE IF NOT EXISTS deleted_snapshot_files (
+                    filename TEXT PRIMARY KEY
+                );
+
                 CREATE TABLE IF NOT EXISTS videos (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     filename TEXT NOT NULL UNIQUE,
@@ -808,8 +814,8 @@ class SQLiteMetadataStore:
         return candidates, self._total_retention_bytes("videos")
 
     def filter_new_filenames(self, names: list[str]) -> set[str]:
-        """Return the subset of `names` not already present in the
-        snapshots table.
+        """Return the subset of `names` neither present in the snapshots
+        table nor left behind by a deleted camera.
 
         Only checks whether *these* on-disk filenames already exist in the
         index, instead of materializing the entire (potentially huge)
@@ -830,8 +836,10 @@ class SQLiteMetadataStore:
         for chunk in _chunked(names, _SQLITE_IN_CLAUSE_CHUNK_SIZE):
             placeholders = ",".join("?" for _ in chunk)
             rows = conn.execute(
-                f"SELECT filename FROM snapshots WHERE filename IN ({placeholders})",
-                tuple(chunk),
+                f"SELECT filename FROM snapshots WHERE filename IN ({placeholders}) "
+                "UNION ALL "
+                f"SELECT filename FROM deleted_snapshot_files WHERE filename IN ({placeholders})",
+                tuple(chunk) * 2,
             ).fetchall()
             existing.update(row[0] for row in rows)
         return {name for name in names if name not in existing}
@@ -1072,6 +1080,11 @@ class SQLiteMetadataStore:
     def delete_camera(self, camera_id: str) -> bool:
         conn = self._get_connection()
         with conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO deleted_snapshot_files (filename) "
+                "SELECT filename FROM snapshots WHERE camera_id = ?",
+                (camera_id,),
+            )
             cursor = conn.execute(
                 "DELETE FROM cameras WHERE camera_id = ?",
                 (camera_id,),
