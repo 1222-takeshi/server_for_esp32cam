@@ -139,3 +139,24 @@ def test_upload_ws_rate_limit_throttles_rapid_frames(app):
     assert json.loads(websocket.sent[1]) == {"type": "snapshot.error", "message": "Rate limit exceeded"}
     assert metrics["frames_received"] == 1
     assert metrics["errors"] == 1
+
+
+def test_upload_rejects_payload_over_snapshot_limit_even_if_video_limit_is_larger(app):
+    # MAX_CONTENT_LENGTH は画像と動画の大きい方なので、画像の判定には使えない。
+    app.config["SNAPSHOT_MAX_CONTENT_LENGTH"] = len(JPEG_BYTES) - 1
+    app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+    websocket = FakeUploadWebSocket([JPEG_BYTES, None])
+
+    with app.app_context():
+        _handle_binary_upload_connection(websocket, camera_id="esp32cam-01")
+
+    assert json.loads(websocket.sent[0])["message"] == "Payload too large"
+
+
+def test_websocket_server_bounds_incoming_message_size(app):
+    # 受信を組み立てる段階で打ち切らないと、認証なしの /ws/snapshots でも
+    # 任意サイズのメッセージがメモリに載る。
+    limit = app.config["SNAPSHOT_MAX_CONTENT_LENGTH"]
+    max_message_size = app.config["SOCK_SERVER_OPTIONS"]["max_message_size"]
+
+    assert limit < max_message_size <= limit + 64 * 1024
