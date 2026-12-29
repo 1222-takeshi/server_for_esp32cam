@@ -280,7 +280,13 @@
       const times = [interval.dataset.lastSeen, interval.dataset.lastContact]
         .map((value) => Date.parse(value || '')).filter(Number.isFinite);
       if (!times.length) return;
-      setDetailStatus(statusForAge(Date.now() - Math.max(...times), interval.dataset.expectedInterval));
+      const status = statusForAge(Date.now() - Math.max(...times), interval.dataset.expectedInterval);
+      // Only the polled contact age is free of browser clock skew, so only it
+      // may turn the badge back to healthy.
+      const contact = Date.parse(interval.dataset.lastContact || '');
+      const confirmed = Number.isFinite(contact) &&
+        statusForAge(Date.now() - contact, interval.dataset.expectedInterval) === 'healthy';
+      if (status !== 'healthy' || confirmed) setDetailStatus(status);
     }, 5000);
   }
 
