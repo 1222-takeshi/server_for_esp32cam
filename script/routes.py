@@ -98,6 +98,8 @@ _PAGINATION_LIMIT_DEFAULT = 50
 _PAGINATION_OFFSET_MAX = 10_000_000
 _FILES_PAGE_MAX = _PAGINATION_OFFSET_MAX // _PAGINATION_LIMIT_DEFAULT
 _EXPORT_ROW_LIMIT = 10_000
+_VIDEO_LIST_LIMIT_MAX = 100
+_VIDEO_LIST_LIMIT_DEFAULT = 50
 
 # /files/<filename> serves the full-resolution original -- fine for direct
 # downloads, but files.html/index.html/camera_detail.html only ever display
@@ -121,6 +123,28 @@ def _parse_pagination() -> tuple[int, int] | tuple[None, None]:
     if limit < 1 or limit > _PAGINATION_LIMIT_MAX or offset < 0 or offset > _PAGINATION_OFFSET_MAX:
         return None, None
     return limit, offset
+
+
+def _parse_video_list_params() -> tuple[int, int | None, str | None]:
+    """Returns (limit, before, error_message) for the video list APIs."""
+    try:
+        limit = int(request.args.get("limit", _VIDEO_LIST_LIMIT_DEFAULT))
+    except ValueError:
+        return 0, None, "Invalid limit parameter"
+    # SQLite treats a negative LIMIT as "no limit", so the lower bound matters.
+    if limit < 1 or limit > _VIDEO_LIST_LIMIT_MAX:
+        return 0, None, "Invalid limit parameter"
+    before_str = request.args.get("before")
+    if before_str is None:
+        return limit, None, None
+    try:
+        before = int(before_str)
+    except ValueError:
+        return 0, None, "Invalid before parameter"
+    # sqlite3 raises OverflowError for integers outside signed 64-bit.
+    if not -(2**63) <= before < 2**63:
+        return 0, None, "Invalid before parameter"
+    return limit, before, None
 
 
 def _encode_snapshot_cursor(snapshot: SnapshotRecord) -> str:
@@ -1190,17 +1214,9 @@ def api_list_camera_videos(camera_id: str):
     camera = _metadata_store().get_camera(camera_id)
     if camera is None:
         return jsonify({"message": "Camera not found"}), 404
-    try:
-        limit = min(int(request.args.get("limit", 50)), 100)
-    except (TypeError, ValueError):
-        limit = 50
-    before_str = request.args.get("before")
-    before = None
-    if before_str is not None:
-        try:
-            before = int(before_str)
-        except (TypeError, ValueError):
-            return jsonify({"message": "Invalid before parameter"}), 400
+    limit, before, error = _parse_video_list_params()
+    if error:
+        return jsonify({"message": error}), 400
     videos = _metadata_store().list_camera_videos(camera_id, limit=limit, before=before)
     return jsonify({"videos": [_serialize_video(v) for v in videos], "camera_id": camera_id})
 
@@ -1210,17 +1226,9 @@ def api_list_videos():
     camera_id = request.args.get("camera_id")
     if camera_id is not None and _validate_camera_id(camera_id):
         return jsonify({"message": "Invalid camera_id parameter"}), 400
-    try:
-        limit = min(int(request.args.get("limit", 50)), 100)
-    except (TypeError, ValueError):
-        limit = 50
-    before_str = request.args.get("before")
-    before = None
-    if before_str is not None:
-        try:
-            before = int(before_str)
-        except (TypeError, ValueError):
-            return jsonify({"message": "Invalid before parameter"}), 400
+    limit, before, error = _parse_video_list_params()
+    if error:
+        return jsonify({"message": error}), 400
     videos = _metadata_store().list_videos(camera_id=camera_id, limit=limit, before=before)
     return jsonify({"videos": [_serialize_video(v) for v in videos]})
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import pytest
+
 from script.app import create_app
 
 
@@ -199,3 +201,29 @@ def test_storage_read_video_absolute_path_raises(tmp_path):
         raise AssertionError("should raise FileNotFoundError")
     except FileNotFoundError:
         pass
+
+
+@pytest.mark.parametrize("path", ["/api/videos", "/api/cameras/cam-a/videos"])
+@pytest.mark.parametrize(
+    "query",
+    ["limit=-1", "limit=0", "limit=101", "limit=abc", f"before={10**30}", f"before={-(10**30)}"],
+)
+def test_list_videos_out_of_range_params_return_400(tmp_path, path, query):
+    client = _app(tmp_path).test_client()
+    _upload_video(client)
+
+    resp = client.get(f"{path}?{query}")
+
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("path", ["/api/videos", "/api/cameras/cam-a/videos"])
+@pytest.mark.parametrize("query", ["limit=1", "limit=100", f"before={2**63 - 1}"])
+def test_list_videos_boundary_params_return_200(tmp_path, path, query):
+    client = _app(tmp_path).test_client()
+    _upload_video(client)
+
+    resp = client.get(f"{path}?{query}")
+
+    assert resp.status_code == 200
+    assert len(resp.get_json()["videos"]) == 1
