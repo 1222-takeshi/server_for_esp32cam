@@ -1,4 +1,5 @@
 """Browser status display must agree with the server's status rules (#680)."""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -41,3 +42,12 @@ def test_detail_page_shows_server_status_with_matching_ids(client, app):
     assert 'data-expected-interval="300"' in page
     assert "getElementById('cam-status-badge')" in page
     assert "getElementById('camera-status-badge')" not in page
+
+
+@pytest.mark.parametrize("name", ["dashboard-shared.js", "camera_connection.js"])
+def test_script_url_matches_content_version(app, client, name):
+    """Static files are cached as immutable, so the URL must change with them."""
+    app.extensions["metadata_store"].ensure_camera("cam")
+    content = (_SHARED_JS.parent / name).read_bytes()
+    version = hashlib.sha256(content).hexdigest()[:12]
+    assert f"/static/{name}?v={version}" in client.get("/cameras/cam").get_data(as_text=True)

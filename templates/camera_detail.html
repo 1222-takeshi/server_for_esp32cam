@@ -66,7 +66,7 @@
     </div>
     <p class="text-4">offlineは通信の途絶を示します。電源断やWi-Fi切断を確定する表示ではありません。サーバー状態も、閲覧端末からの確認結果です。</p>
   </section>
-  <script src="{{ url_for('static', filename='camera_connection.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='camera_connection.js', v='43d00cd5dc02') }}" defer></script>
   {% endif %}
 
   <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;" class="detail-grid">
@@ -276,11 +276,11 @@
     setInterval(() => {
       const interval = document.getElementById('camera-live-interval');
       if (!interval) return;
-      const seenAt = new Date(interval.dataset.lastSeen || '');
-      if (Number.isNaN(seenAt.getTime())) return;
-      const ageMs = Date.now() - seenAt.getTime();
-      const status = statusForAge(ageMs, interval.dataset.expectedInterval);
-      if (status !== 'healthy') setDetailStatus(status);
+      // Latest of the last snapshot event and the server's last contact.
+      const times = [interval.dataset.lastSeen, interval.dataset.lastContact]
+        .map((value) => Date.parse(value || '')).filter(Number.isFinite);
+      if (!times.length) return;
+      setDetailStatus(statusForAge(Date.now() - Math.max(...times), interval.dataset.expectedInterval));
     }, 5000);
   }
 
