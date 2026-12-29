@@ -47,6 +47,8 @@ RUN rm -rf script
 COPY script/ ./script/
 COPY templates/ ./templates/
 COPY static/ ./static/
+# Served by /api/openapi.yaml (#681).
+COPY docs/openapi.yaml ./docs/openapi.yaml
 
 RUN mkdir -p uploads data && chown -R appuser:appuser /app
 

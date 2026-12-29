@@ -20,6 +20,7 @@
 
 ### Fixed
 - `/static/*`（vendored swagger-ui JS/CSS、`base.css` など）が `send_file` の `direct_passthrough` によりgzip圧縮をスキップしていた問題を修正。Range リクエストは従来通り無圧縮のまま扱う
+- Docker イメージに `docs/openapi.yaml` が含まれず、`/api/openapi.yaml` と Swagger UI が使えない問題を修正 (#681)
 
 ### Added
 - OpenAPI 3.1 仕様 (`docs/openapi.yaml`) と Swagger UI (`GET /api/docs`)
