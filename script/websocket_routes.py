@@ -16,6 +16,8 @@ from script.retention import apply_upload_retention
 from script.routes import _serialize_snapshot, _validate_device_id, _validate_jpeg_image
 from script.websocket_hub import ConnectionLimitExceeded, WebSocketHub, WebSocketLike
 
+_MESSAGE_SIZE_MARGIN_BYTES = 64 * 1024
+
 
 def _keep_connection_open(websocket: WebSocketLike) -> None:
     receive = getattr(websocket, "receive", None)
@@ -124,7 +126,7 @@ def _handle_binary_upload_connection(websocket: WebSocketLike, *, camera_id: str
                 error_message = "Expected binary JPEG payload"
                 metrics.record_error(camera_id, error_message)
                 response = {"type": "snapshot.error", "message": error_message}
-            elif len(message) > current_app.config["MAX_CONTENT_LENGTH"]:
+            elif len(message) > current_app.config["SNAPSHOT_MAX_CONTENT_LENGTH"]:
                 error_message = "Payload too large"
                 metrics.record_error(camera_id, error_message)
                 response = {"type": "snapshot.error", "message": error_message}
@@ -156,6 +158,15 @@ def register_websocket_routes(
         max_connections=max_connections,
         max_pending_events=max_pending_events,
     )
+    # 受信中のメッセージをこの大きさで打ち切る（超過時は 1009 で切断）。
+    # 上限を少し超えただけのフレームには "Payload too large" を返せるよう、
+    # 画像の上限より余裕を持たせる。
+    server_options = dict(app.config.get("SOCK_SERVER_OPTIONS") or {})
+    server_options.setdefault(
+        "max_message_size",
+        app.config["SNAPSHOT_MAX_CONTENT_LENGTH"] + _MESSAGE_SIZE_MARGIN_BYTES,
+    )
+    app.config["SOCK_SERVER_OPTIONS"] = server_options
     sock = Sock(app)
 
     @sock.route("/ws/snapshots")
