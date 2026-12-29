@@ -20,6 +20,11 @@
                 !Number.isFinite(data.seconds_since_contact) || data.seconds_since_contact < 0) {
               throw new Error('invalid contact data');
             }
+            // Heartbeats refresh the server's last contact without a snapshot event.
+            const timing = document.getElementById('camera-live-interval');
+            if (timing) {
+              timing.dataset.lastContact = new Date(Date.now() - data.seconds_since_contact * 1000).toISOString();
+            }
             status.textContent = `サーバーへの最終通信から ${data.seconds_since_contact} 秒（${data.status}）`;
             checks.hidden = data.status === 'healthy';
             frames.textContent = `WebSocket受信フレーム数：${data.websocket_frames_received} 件（再起動等でリセット）。最終受信：${data.last_websocket_frame_at || '記録なし'}`;

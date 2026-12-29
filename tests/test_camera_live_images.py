@@ -63,8 +63,8 @@ const elements = {
  'latest-img': {src:initial,dataset:{}}, 'stream-toggle-btn':{}, 'latest-ts':{textContent:'saved time'},
  'latest-filename':{textContent:'saved.jpg'},
  'snapshot-count':{textContent:'1'}, 'snap-list':{children:[],insertBefore(a){this.children.push(a)}},
- 'camera-status-badge':{dataset:{status:'offline'},classList:{remove(){},add(){}}},
- 'camera-status-text':{}, 'camera-last-seen':{}, 'camera-frame-size':{},
+ 'cam-status-badge':{dataset:{status:'offline'},classList:{remove(){},add(){}}},
+ 'cam-status-text':{}, 'camera-last-seen':{}, 'camera-frame-size':{},
 };
 let handler;
 class WebSocket {addEventListener(kind, fn) {if(kind==='message')handler=fn;}}

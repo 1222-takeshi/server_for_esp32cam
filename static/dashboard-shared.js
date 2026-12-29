@@ -31,10 +31,18 @@ window.CameraShared = (function () {
     return `${(size / 1024).toFixed(1)} KB`;
   }
 
+  // Same thresholds as _camera_status() in script/metadata.py: a camera is
+  // healthy for 2 expected intervals and stale for up to 6.
+  function statusForAge(ageMs, expectedIntervalSeconds) {
+    const intervalMs = Math.max(Number(expectedIntervalSeconds) || 0, 1) * 1000;
+    if (ageMs <= intervalMs * 2) return 'healthy';
+    if (ageMs <= intervalMs * 6) return 'stale';
+    return 'offline';
+  }
+
   return {
     RECONNECT_MS: 3000,
-    STALE_AFTER_MS: 15000,
-    OFFLINE_AFTER_MS: 60000,
+    statusForAge,
     formatTimestamp,
     formatFrameSize,
   };
