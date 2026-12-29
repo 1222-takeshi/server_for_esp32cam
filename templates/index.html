@@ -67,7 +67,8 @@
         </div>
         <div class="cam-card-meta"
              id="cam-interval-{{ summary.camera.camera_id | replace(' ','_') | replace('-','_') }}"
-             data-last-seen="{{ summary.camera.last_seen_at.isoformat() }}">
+             data-last-seen="{{ summary.camera.last_seen_at.isoformat() }}"
+             data-expected-interval="{{ summary.camera.expected_interval_seconds }}">
           Expected {{ summary.camera.expected_interval_seconds }}s
         </div>
         <div class="cam-card-meta mono"
@@ -115,7 +116,7 @@
   // formatTimestamp/formatFrameSize and the reconnect timing constants are
   // defined once in static/dashboard-shared.js (loaded from _base.html)
   // instead of duplicated here and in camera_detail.html -- see #358.
-  const { RECONNECT_MS, STALE_AFTER_MS, OFFLINE_AFTER_MS, formatTimestamp, formatFrameSize } = window.CameraShared;
+  const { RECONNECT_MS, statusForAge, formatTimestamp, formatFrameSize } = window.CameraShared;
   const pill = document.getElementById('live-pill');
   const OPERATING_CAMERA_ID = {{ config.OPERATING_CAMERA_ID | tojson if config.OPERATING_SOCKET else 'null' }};
   let ws = null, timer = null;
@@ -201,11 +202,8 @@
         const cid = interval.id.replace('cam-interval-', '');
         if (OPERATING_CAMERA_ID && cid === camId(OPERATING_CAMERA_ID)) return;
         const ageMs = Date.now() - seenAt.getTime();
-        if (ageMs >= OFFLINE_AFTER_MS) {
-          setCameraStatus(cid, 'offline');
-        } else if (ageMs >= STALE_AFTER_MS) {
-          setCameraStatus(cid, 'stale');
-        }
+        const status = statusForAge(ageMs, interval.dataset.expectedInterval);
+        if (status !== 'healthy') setCameraStatus(cid, status);
       });
     }, 5000);
   }

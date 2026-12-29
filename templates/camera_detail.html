@@ -15,13 +15,10 @@
       <p class="page-sub mono">{{ camera.camera_id }}</p>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
-      <span id="cam-status-badge" class="badge
-        {% if camera_summaries_map is defined and camera.camera_id in camera_summaries_map %}
-          {{ camera_summaries_map[camera.camera_id] }}
-        {% endif %}
-      ">
+      <span id="cam-status-badge" class="badge{% if not operating_enabled %} {{ connection.status }}{% endif %}"
+            {% if not operating_enabled %}data-status="{{ connection.status }}"{% endif %}>
         <span class="badge-dot"></span>
-        <span id="cam-status-text">—</span>
+        <span id="cam-status-text">{{ '—' if operating_enabled else connection.status }}</span>
       </span>
       <div id="live-pill-detail" class="live-pill" style="display:none;">
         <div class="live-dot"></div>Live
@@ -43,7 +40,7 @@
   <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:28px;font-size:13px;color:var(--text-4);">
     <span>Last seen <span class="text-2" id="camera-last-seen">{{ camera.last_seen_at | jst }}</span></span>
     <span>Expected interval <span class="text-2 mono">{{ connection.expected_interval_seconds }}s</span></span>
-    <span>Live interval <span class="text-2 mono" id="camera-live-interval" data-last-seen="{{ camera.last_seen_at.isoformat() }}">—</span></span>
+    <span>Live interval <span class="text-2 mono" id="camera-live-interval" data-last-seen="{{ camera.last_seen_at.isoformat() }}" data-expected-interval="{{ camera.expected_interval_seconds }}">—</span></span>
     <span>Last frame <span class="text-2 mono" id="camera-frame-size">{% if latest %}{{ '%.1f'|format(latest.size / 1024) }} KB{% else %}—{% endif %}</span></span>
     <span>Saved snapshots <span class="text-2 mono" id="snapshot-count">確認中</span></span>
     <span id="saved-snapshot-state" aria-live="polite">保存済み画像を確認中…</span>
@@ -226,7 +223,7 @@
   // formatTimestamp/formatFrameSize and the reconnect timing constants are
   // defined once in static/dashboard-shared.js (loaded from _base.html)
   // instead of duplicated here and in index.html -- see #358.
-  const { RECONNECT_MS, STALE_AFTER_MS, OFFLINE_AFTER_MS, formatTimestamp, formatFrameSize } = window.CameraShared;
+  const { RECONNECT_MS, statusForAge, formatTimestamp, formatFrameSize } = window.CameraShared;
   const pill     = document.getElementById('live-pill-detail');
 
   function updateFrameSize(snap) {
@@ -236,9 +233,14 @@
     if (formatted) target.textContent = formatted;
   }
 
+  // The operating camera's status comes from the recognition service
+  // (operating.js), not from upload events.
+  const NATIVE_HEALTH = {{ operating_enabled | tojson }};
+
   function setDetailStatus(status) {
-    const badge = document.getElementById('camera-status-badge');
-    const label = document.getElementById('camera-status-text');
+    if (NATIVE_HEALTH) return;
+    const badge = document.getElementById('cam-status-badge');
+    const label = document.getElementById('cam-status-text');
     if (!badge || badge.dataset.status === status) return;
     badge.classList.remove('healthy', 'stale', 'offline');
     badge.classList.add(status);
@@ -277,11 +279,8 @@
       const seenAt = new Date(interval.dataset.lastSeen || '');
       if (Number.isNaN(seenAt.getTime())) return;
       const ageMs = Date.now() - seenAt.getTime();
-      if (ageMs >= OFFLINE_AFTER_MS) {
-        setDetailStatus('offline');
-      } else if (ageMs >= STALE_AFTER_MS) {
-        setDetailStatus('stale');
-      }
+      const status = statusForAge(ageMs, interval.dataset.expectedInterval);
+      if (status !== 'healthy') setDetailStatus(status);
     }, 5000);
   }
 
