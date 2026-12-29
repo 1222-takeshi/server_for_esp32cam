@@ -3,7 +3,9 @@
 uploads/
 data/
 tests/
-docs/
+# /api/openapi.yaml reads docs/openapi.yaml at runtime (#681).
+docs/*
+!docs/openapi.yaml
 examples/
 .venv/
 venv/
