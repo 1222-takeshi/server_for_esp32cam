@@ -235,11 +235,12 @@ mkdir -p "$BACKUP_DIR/uploads"
 # サーバーを停止
 docker compose stop app
 
-# DB をコピー
+# DB をコピー (停止後も WAL が残ることがあるため、online backup API で取り込む)
+# 残った WAL を読めるように、/src は読み書き可能でマウントする
 docker run --rm \
   -v server_for_esp32cam_data:/src \
   -v "$(pwd)/$BACKUP_DIR":/dst \
-  busybox cp /src/esp32cam.sqlite3 /dst/esp32cam.sqlite3
+  python:3.11-slim python -c 'import sqlite3; src=sqlite3.connect("file:/src/esp32cam.sqlite3?mode=rw", uri=True); dst=sqlite3.connect("/dst/esp32cam.sqlite3"); src.backup(dst); dst.close(); src.close()'
 
 # 画像ファイルをコピー
 docker run --rm \
@@ -300,6 +301,10 @@ python3 scripts/check_backup.py --db "$BACKUP_DIR/esp32cam.sqlite3" \
   --uploads "$BACKUP_DIR/uploads"
 ```
 
+以前の手順 (停止して `esp32cam.sqlite3` だけを `cp`) で取得したバックアップは、
+直近の行が欠落していることがあります。参照する行が少なくても検査は `passed` に
+なるため、`references_checked` と上の行数が想定どおりかを確認してください。
+
 `status: passed` は SQLite quick_check と全 snapshot/video のファイル存在・
 サイズが一致したことを示します。`failed` のときは復元に使わず、JSON の
 `missing_files`、`size_mismatches`、`invalid_paths`、`incomplete` を確認します。
@@ -323,10 +328,11 @@ BACKUP_DIR="./backup/<使用するバックアップのディレクトリ>"
 docker compose stop app
 
 # 2. DB をリストア
+# 古い -wal / -shm が残ると、復元した DB に適用されて壊れるため削除する
 docker run --rm \
   -v server_for_esp32cam_data:/dst \
   -v "$(pwd)/$BACKUP_DIR":/src \
-  busybox cp /src/esp32cam.sqlite3 /dst/esp32cam.sqlite3
+  busybox sh -c "test -f /src/esp32cam.sqlite3 && rm -f /dst/esp32cam.sqlite3-wal /dst/esp32cam.sqlite3-shm && cp /src/esp32cam.sqlite3 /dst/esp32cam.sqlite3"
 
 # 3. 画像ファイルをリストア (既存を上書き)
 docker run --rm \

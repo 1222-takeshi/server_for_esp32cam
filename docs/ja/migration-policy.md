@@ -67,8 +67,9 @@ curl http://localhost:8080/healthz/ready
 BACKUP_DIR="./backup/pre-migration-$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$BACKUP_DIR"
 docker compose stop app
+# 停止後も WAL が残ることがあるため、cp ではなく online backup API で取り込む
 docker run --rm -v server_for_esp32cam_data:/src -v "$(pwd)/$BACKUP_DIR":/dst \
-  busybox cp /src/esp32cam.sqlite3 /dst/esp32cam.sqlite3
+  python:3.11-slim python -c 'import sqlite3; src=sqlite3.connect("file:/src/esp32cam.sqlite3?mode=rw", uri=True); dst=sqlite3.connect("/dst/esp32cam.sqlite3"); src.backup(dst); dst.close(); src.close()'
 
 # 2. アップグレードを実施する
 git pull

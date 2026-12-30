@@ -470,14 +470,15 @@ Ensure these volumes survive container restarts. Docker named volumes persist by
 Back up both the database and the image files together so they stay consistent.
 
 ```bash
-# Stop the server to prevent writes during backup (or use SQLite WAL snapshot)
+# Stop the server to prevent writes during backup
 docker compose stop app
 
-# Copy database
+# Copy the database. A -wal file can remain after the server stops, so use
+# SQLite's backup API instead of cp. /src must be writable to read that WAL.
 docker run --rm \
   -v server_for_esp32cam_data:/src \
   -v "$(pwd)/backup":/dst \
-  busybox cp /src/esp32cam.sqlite3 /dst/esp32cam_$(date +%Y%m%d_%H%M%S).sqlite3
+  python:3.11-slim python -c 'import sqlite3, time; src=sqlite3.connect("file:/src/esp32cam.sqlite3?mode=rw", uri=True); dst=sqlite3.connect("/dst/esp32cam_" + time.strftime("%Y%m%d_%H%M%S") + ".sqlite3"); src.backup(dst); dst.close(); src.close()'
 
 # Copy images
 docker run --rm \
@@ -502,11 +503,12 @@ without modifying production data.
 ```bash
 docker compose stop app
 
-# Restore database
+# Restore database. A leftover -wal / -shm would be applied to the restored
+# file and can corrupt it, so remove them first.
 docker run --rm \
   -v server_for_esp32cam_data:/dst \
   -v "$(pwd)/backup":/src \
-  busybox cp /src/esp32cam_<timestamp>.sqlite3 /dst/esp32cam.sqlite3
+  busybox sh -c "test -f /src/esp32cam_<timestamp>.sqlite3 && rm -f /dst/esp32cam.sqlite3-wal /dst/esp32cam.sqlite3-shm && cp /src/esp32cam_<timestamp>.sqlite3 /dst/esp32cam.sqlite3"
 
 # Restore images
 docker run --rm \
