@@ -48,7 +48,9 @@
 | 最大画像寸法 | `ESP32CAM_UPLOAD_MAX_IMAGE_DIMENSION` (デフォルト 4096 px) | 4096 px | 設定変更可 |
 | 同時 WebSocket 接続数 | 制限なし (テスト用) | `ESP32CAM_MAX_WS_CONNECTIONS` (デフォルト 50) | 50+ |
 | ストレージ上限 | 任意 | `ESP32CAM_STORAGE_RETENTION_MAX_BYTES` で設定 | 要外部ボリューム |
-| 保存期間 | 任意 | `ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` で設定 | 30 日〜 (設定による) |
+| 画像の保存期間 | 既定30日（2592000秒） | 既定30日（2592000秒）。`ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` で設定 | 設定による |
+
+通常サーバーではローカル実行でも、設定を省略すると画像の保存期間は既定の30日です。デバイスログの保持設定とは独立しています。
 
 ### 可用性・復旧目標
 

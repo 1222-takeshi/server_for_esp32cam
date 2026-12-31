@@ -55,7 +55,6 @@
     export ESP32CAM_DB_PATH=/absolute/path/to/esp32cam.sqlite3
     export ESP32CAM_STORAGE_BACKEND=local
     export ESP32CAM_MAX_CONTENT_LENGTH=1048576
-    # 0 または未設定ならローテーション無効。秒数/総バイト数のどちらか一方だけでも設定できます。
     export ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS=604800
     export ESP32CAM_STORAGE_RETENTION_MAX_BYTES=1073741824
     export ESP32CAM_DETECTOR=disabled
@@ -63,6 +62,10 @@
     export ESP32CAM_LABELS_PATH=/absolute/path/to/labels.txt
     export ESP32CAM_DETECTION_THRESHOLD=0.5
     ```
+    通常サーバーでは、次の上限を個別に設定します。
+    - **画像の保持:** `ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` は未設定でも既定の `2592000` 秒（30日）が適用され、期間を超えた画像は自動削除されます。`0` を指定すると期間による削除を無効にできます。`ESP32CAM_STORAGE_RETENTION_MAX_BYTES` の既定は `0`（容量上限なし）です。どちらの変数も空文字はエラーになります。
+    - **デバイスログの保持:** `ESP32CAM_DEVICE_LOG_RETENTION_MAX_AGE_SECONDS` と `ESP32CAM_DEVICE_LOG_RETENTION_MAX_ROWS` は未設定ならそれぞれ `0` です。`0` を指定すると対応するログの上限が無効になり、画像の保持設定は引き続き適用されます。
+
     運用想定は「まず local PC で開発し、将来は Raspberry Pi 4 / CPU-only へ同じコードを移す」形です。
 
 #### Windows / WSL2 / Linuxで開発する場合

@@ -239,7 +239,7 @@ CREATE INDEX idx_videos_stored_at ON videos(stored_at DESC);
 | `ESP32CAM_MAX_VIDEO_CONTENT_LENGTH` | `10485760` (10 MB) | 1 動画あたりの最大サイズ |
 | `ESP32CAM_VIDEO_UPLOAD_RATE_LIMIT` | `6 per minute` | カメラ単位の動画 upload 制限 |
 | `ESP32CAM_VIDEO_ALLOWED_EXTENSIONS` | `mp4` | 許可拡張子 |
-| `ESP32CAM_VIDEO_RETENTION_MAX_AGE_SECONDS` | `2592000` (30 days) | 動画保持期間 |
+| `ESP32CAM_VIDEO_RETENTION_MAX_AGE_SECONDS` | `0`（無効） | 動画の保持期間上限（秒）。未設定または `0` で期間による削除を無効化。画像の保持期間の既定は30日。 |
 | `ESP32CAM_VIDEO_RETENTION_MAX_BYTES` | `0` (無効) | 動画総容量上限 |
 
 画像用の `ESP32CAM_MAX_CONTENT_LENGTH` は 1MB であり、動画には小さすぎるため動画専用の上限を分ける。

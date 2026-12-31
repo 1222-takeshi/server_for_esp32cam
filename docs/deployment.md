@@ -408,6 +408,8 @@ All variables are optional unless marked **required for production**.
 | `ESP32CAM_UPLOAD_WS_MIN_FRAME_INTERVAL_SECONDS` | `1.0` | Minimum seconds between WebSocket frames per connection. |
 | `ESP32CAM_LOG_FORMAT` | `text` | Log output format: `text` (human-readable) or `json` (structured, via python-json-logger). |
 
+These defaults apply to the normal server. In operating mode, the native worker applies its own limits to image and device log retention, including when a limit is set to `0`. See [operating service](operating-service.md).
+
 Each webhook notifier has a budget shared by all cameras: by default, at most
 16 running/queued jobs and 64 KiB of total payload, with 4 KiB per payload.
 Each Gunicorn worker owns its own notifier; these are per-process bounds.

@@ -229,7 +229,7 @@ X-Captured-At: 2026-01-01T12:00:00Z
 | `ESP32CAM_STORAGE_BACKEND` | `local` | ストレージバックエンド（現在 `local` のみ対応）|
 | `ESP32CAM_CAMERA_EXPECTED_INTERVAL_SECONDS` | `300` | ヘルス判定の基準間隔（秒）|
 | `ESP32CAM_MAX_CONTENT_LENGTH` | `1048576` (1 MB) | アップロード上限サイズ（バイト）|
-| `ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` | `0`（無効）| 保持期間上限（秒）|
+| `ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` | `2592000`（30日）| 画像の保持期間上限（秒）。未設定でも適用し、期間を超えた画像を自動削除する。`0` で期間による削除を無効化。デバイスログの保持設定とは独立。|
 | `ESP32CAM_STORAGE_RETENTION_MAX_BYTES` | `0`（無効）| 保持容量上限（バイト）|
 | `ESP32CAM_INFERENCE_MODE` | `async` | 推論実行モード（`sync` / `async`）|
 | `ESP32CAM_DETECTOR` | `disabled` | 推論バックエンド（`disabled` / `tflite_cpu`）|
