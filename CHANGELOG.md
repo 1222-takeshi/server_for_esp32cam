@@ -19,6 +19,7 @@
 ## [Unreleased]
 
 ### Fixed
+- 動画一覧 API (`/api/videos`, `/api/cameras/{camera_id}/videos`) が `limit=-1` で全件を返す問題を修正。範囲外 (1〜100 以外)・非整数の `limit` と、64bit を超える `before` は 400 を返す（従来は 100 超を 100 に丸め、非整数は 50 扱い）(#682)
 - `/static/*`（vendored swagger-ui JS/CSS、`base.css` など）が `send_file` の `direct_passthrough` によりgzip圧縮をスキップしていた問題を修正。Range リクエストは従来通り無圧縮のまま扱う
 - Docker イメージに `docs/openapi.yaml` が含まれず、`/api/openapi.yaml` と Swagger UI が使えない問題を修正 (#681)
 

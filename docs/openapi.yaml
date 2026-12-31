@@ -365,6 +365,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VideoList"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
         "404":
           description: Camera not found
           content:
@@ -661,6 +667,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GlobalVideoList"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
 
   /api/cameras/{camera_id}/snapshots:
     get:
