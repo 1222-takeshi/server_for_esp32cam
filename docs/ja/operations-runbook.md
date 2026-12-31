@@ -355,12 +355,16 @@ curl http://localhost:8080/healthz/ready
 
 ### 無通信時の定期ローテーション
 
-画像・動画の保持処理はアップロード時だけでなく、既定で1時間ごとにバックグラウンド実行されます。カメラが停止している間も、`ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` / `ESP32CAM_STORAGE_RETENTION_MAX_BYTES` と動画用の同等設定が適用されます。scheduler はアプリケーションプロセスごとに1本起動するため、複数 Gunicorn worker を使う場合は各 worker が実行します。1本だけ動かす場合は `-w 1` を使用してください。
+通常サーバーの画像保持期間は、`ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` を未設定にしても30日（2592000秒）です。SQLite の `stored_at`（保存時刻）からの経過時間が設定値を超えた画像が削除対象になります。`0` を指定すると期間による削除を無効にできます。期間・容量の設定に空文字を指定するとエラーになるため、画像を残す必要がある場合はサーバー起動前に両方の設定を確認してください。
+
+画像・動画の保持処理はアップロード時とバックグラウンドで実行されます。定期処理は起動直後に初回を実行し、以降は既定で1時間おきに実行します。定期処理の間隔を `0` にしてもアップロード時の保持処理は有効です。カメラが停止している間も、`ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` / `ESP32CAM_STORAGE_RETENTION_MAX_BYTES` と動画用の同等設定が適用されます。scheduler はアプリケーションプロセスごとに1本起動するため、複数 Gunicorn worker を使う場合は各 worker が実行します。1本だけ動かす場合は `-w 1` を使用してください。
 
 ```dotenv
 # 1時間ごとに実行（0でバックグラウンド実行を無効化）
 ESP32CAM_RETENTION_SCHEDULER_INTERVAL_SECONDS=3600
 ```
+
+運転モードの native worker の上限と実行周期は [運転モード用サービス](../operating-service.md) を参照してください。
 
 削除実績とエラーはアプリケーションログで確認できます。systemd ユーザーサービスの場合は次を実行してください。
 

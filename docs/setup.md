@@ -43,7 +43,6 @@
     export ESP32CAM_DB_PATH=/absolute/path/to/esp32cam.sqlite3
     export ESP32CAM_STORAGE_BACKEND=local
     export ESP32CAM_MAX_CONTENT_LENGTH=1048576
-    # Set either value to 0 or leave it unset to disable that retention rule.
     export ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS=604800
     export ESP32CAM_STORAGE_RETENTION_MAX_BYTES=1073741824
     export ESP32CAM_DETECTOR=disabled
@@ -51,6 +50,10 @@
     export ESP32CAM_LABELS_PATH=/absolute/path/to/labels.txt
     export ESP32CAM_DETECTION_THRESHOLD=0.5
     ```
+    For the normal server, configure these limits independently:
+    - **Image retention:** When unset, `ESP32CAM_STORAGE_RETENTION_MAX_AGE_SECONDS` defaults to `2592000` seconds (30 days), and older images are deleted automatically. Set it to `0` to disable age-based deletion. `ESP32CAM_STORAGE_RETENTION_MAX_BYTES` defaults to `0` (no size limit). An empty string is invalid for either variable.
+    - **Device log retention:** `ESP32CAM_DEVICE_LOG_RETENTION_MAX_AGE_SECONDS` and `ESP32CAM_DEVICE_LOG_RETENTION_MAX_ROWS` each default to `0` when unset. A value of `0` disables the corresponding log limit and leaves image retention in effect.
+
     The intended deployment path is local PC first, then Raspberry Pi 4 / CPU-only with the same server-side detector.
 
 ### Client-Side Setup (Example: ESP32-CAM with Arduino IDE):

@@ -46,7 +46,7 @@ sidecarにboot/generation/sequence/model SHAを記録します。captured_atはc
 sidecarの`capture_time_estimated=true`で示します。切替後の古い待ち保存は拒否しますが、
 既に実行中の保存は旧世代のprovenanceを付けて完了することがあります。
 
-画像quotaは最大8GiB/30日（既存のより厳しい設定を優先）。device logsは最大10k/7日。
+画像は最大8 GiB・30日、デバイスログは最大10,000行・7日です。native worker では、画像の期間・容量とデバイスログの期間・行数の各設定が `0` の場合、対応する worker の上限を適用します。正の値には、設定値と worker の上限のうち小さい方を適用します。
 nativeの独立maintenance threadが起動時と1時間ごとに保持制御を実行するため、無検出や保存停止中も
 期限切れの運用画像を掃除します。負の保持設定は起動時に拒否します。
 保持処理の故障時は30秒ごとに再試行し、成功するまで保存・trackingへの切替・resumeを拒否します。
