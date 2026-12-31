@@ -409,6 +409,8 @@ paths:
       description: |
         Removes the camera record and all associated snapshots from the database.
         Pass `?delete_files=true` to also remove image files from disk.
+        Files left on disk are not re-imported on restart and are no longer
+        covered by storage retention.
       tags: [cameras]
       security:
         - adminToken: []
