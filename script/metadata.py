@@ -1167,14 +1167,23 @@ class SQLiteMetadataStore:
                 ).fetchall()
             )
             if include_latest_detection_at:
+                # Walk each camera's snapshots newest-first and stop at the
+                # first one with a detection. A join + MAX() would instead
+                # visit every retained snapshot on every call (#686). A
+                # camera with no detections still costs a full index walk.
                 detection_rows.extend(
                     conn.execute(
                         f"""
-                        SELECT snapshots.camera_id, MAX(snapshots.stored_at) AS latest_detection_at
-                        FROM detections
-                        JOIN snapshots ON snapshots.id = detections.snapshot_id
-                        WHERE snapshots.camera_id IN ({placeholders})
-                        GROUP BY snapshots.camera_id
+                        SELECT c.camera_id, (
+                            SELECT s.stored_at
+                            FROM snapshots s
+                            WHERE s.camera_id = c.camera_id
+                              AND EXISTS (SELECT 1 FROM detections d WHERE d.snapshot_id = s.id)
+                            ORDER BY s.stored_at DESC
+                            LIMIT 1
+                        ) AS latest_detection_at
+                        FROM cameras c
+                        WHERE c.camera_id IN ({placeholders})
                         """,
                         chunk,
                     ).fetchall()

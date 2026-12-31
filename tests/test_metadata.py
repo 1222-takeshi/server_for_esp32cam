@@ -1012,6 +1012,45 @@ def test_list_camera_summaries_latest_detection_at_is_set_when_detection_exists(
     assert summary.latest_detection_at == now
 
 
+def test_list_camera_summaries_latest_detection_at_is_newest_detected_per_camera(tmp_path):
+    """Newer snapshots without detections, and other cameras' detections,
+    must not affect a camera's latest_detection_at."""
+    store = SQLiteMetadataStore(tmp_path / "state.sqlite3")
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+    def record(camera_id, minute, *, detected):
+        at = start + timedelta(minutes=minute)
+        name = f"{camera_id}-{minute}.jpg"
+        snapshot = store.record_snapshot(
+            _stored_image(
+                name=name,
+                relative_path=f"{camera_id}/images/{name}",
+                camera_id=camera_id,
+                captured_at=at,
+                stored_at=at,
+            )
+        )
+        if detected:
+            store.mark_snapshot_result(
+                snapshot.id,
+                detections=[Detection(label="cat", score=0.9, x1=0.0, y1=0.0, x2=1.0, y2=1.0)],
+            )
+
+    record("cam-a", 0, detected=True)
+    record("cam-a", 1, detected=True)
+    record("cam-a", 2, detected=False)
+    record("cam-b", 3, detected=True)
+    record("cam-c", 4, detected=False)
+
+    latest = {s.camera.camera_id: s.latest_detection_at for s in store.list_camera_summaries()}
+
+    assert latest == {
+        "cam-a": start + timedelta(minutes=1),
+        "cam-b": start + timedelta(minutes=3),
+        "cam-c": None,
+    }
+
+
 def test_list_camera_summaries_skips_detections_query_when_not_requested(tmp_path):
     """include_detections=False (used by index(), routes.py's most frequently
     reloaded page) must not run the per-snapshot detections lookup, even when
