@@ -43,6 +43,7 @@ class LogBudget:
         self.byte_limit, self.used_bytes = bytes_per_minute, 0
         self._seen = set()
         self._lock_file = None
+        self._size = None  # Cached runtime.log size; None forces a full re-validation.
         self.window = clock()
         self.used = self.suppressed = self.truncated = self.write_errors = 0
         self.queue_dropped = 0
@@ -94,25 +95,39 @@ class LogBudget:
                 old.unlink()
 
     def _append(self, payload):
-        self._prepare()
+        # Full directory validation (_prepare) runs at startup and before each rotation,
+        # not per record: the .writer.lock already excludes other collectors, and the
+        # O_NOFOLLOW open below still rejects a symlinked runtime.log.
         path = self.directory / "runtime.log"
-        size = path.stat().st_size if path.exists() else 0
-        if size + len(payload) > self.max_bytes:
-            if self.backups:
-                for number in range(self.backups, 0, -1):
-                    target = self.directory / f"runtime.log.{number}"
-                    previous = path if number == 1 else self.directory / f"runtime.log.{number - 1}"
-                    if previous.exists():
-                        previous.replace(target)
-            elif path.exists():
-                path.unlink()
+        try:
+            if self._size is None:
+                self._prepare()
+                self._size = path.stat().st_size if path.exists() else 0
+            if self._size + len(payload) > self.max_bytes:
+                self._prepare()
+                self._rotate(path)
+                self._size = 0
+            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+            with os.fdopen(os.open(path, flags, 0o600), "ab") as handle:
+                handle.write(payload)
+        except BaseException:
+            self._size = None  # Re-validate and re-measure on the next record.
+            raise
+        self._size += len(payload)
+
+    def _rotate(self, path):
+        if self.backups:
+            for number in range(self.backups, 0, -1):
+                target = self.directory / f"runtime.log.{number}"
+                previous = path if number == 1 else self.directory / f"runtime.log.{number - 1}"
+                if previous.exists():
+                    previous.replace(target)
+        elif path.exists():
+            path.unlink()
         # A lowered generation limit also removes only previously managed logs.
         for old in self.directory.glob("runtime.log.*"):
             if int(old.suffix[1:]) > self.backups:
                 old.unlink()
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-        with os.fdopen(os.open(path, flags, 0o600), "ab") as handle:
-            handle.write(payload)
 
     def _record(self, fields, *, limited=False):
         fields = {"timestamp": datetime.now(timezone.utc).isoformat(), **fields}
